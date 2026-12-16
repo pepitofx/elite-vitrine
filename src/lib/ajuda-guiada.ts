@@ -1,5 +1,6 @@
 import "server-only";
 import { filtrarProdutos } from "./catalogo";
+import { buscarSelecao, chipsDosCriterios, ehBolsa, MAX_SELECAO, type Criterios } from "./selecao";
 import { normalizar } from "./format";
 import type { Produto, TipoSalto } from "./types";
 
@@ -13,9 +14,17 @@ export const INICIO_AJUDA = "Quero ajuda com minha escolha";
 const SALTOS: Record<TipoSalto, string> = { alto: "Salto alto", medio: "Salto médio", baixo: "Salto baixo", sem_salto: "Sem salto" };
 const TANTO_FAZ = ["tanto faz", "ver todos", "nao importa", "qualquer"];
 
-type Resposta = { mensagem: string; opcoes: string[]; produtos: Produto[] };
+type Resposta = {
+  mensagem: string;
+  opcoes: string[];
+  selecao?: { produtos: Produto[]; titulo: string; chips: string[] };
+};
 
-const ehBolsa = (p: Produto) => !!p.categoria && normalizar(p.categoria.slug).includes("bolsa");
+/** "Sandálias femininas", "Tênis masculinos" */
+function adjetivoGenero(nome: string, genero: "feminino" | "masculino") {
+  const feminina = normalizar(nome).endsWith("as");
+  return genero === "feminino" ? (feminina ? "femininas" : "femininos") : feminina ? "masculinas" : "masculinos";
+}
 
 export function respostaGuiada(respostasCliente: string[], produtos: Produto[]): Resposta {
   // Considera só o que veio depois do último "Quero ajuda com minha escolha"
@@ -54,17 +63,20 @@ export function respostaGuiada(respostasCliente: string[], produtos: Produto[]):
 
   // Texto livre: busca no catálogo (sem acento, por palavras)
   if (busca) {
-    const achados = filtrarProdutos(produtos, { q: busca }).slice(0, 4);
+    const achados = filtrarProdutos(produtos, { q: busca }).slice(0, MAX_SELECAO);
     return achados.length
-      ? { mensagem: "Encontrei estas opções no nosso catálogo:", opcoes: ["Recomeçar", "Fale com a Elite"], produtos: achados }
+      ? {
+          mensagem: "Encontrei no nosso catálogo!",
+          opcoes: ["Recomeçar", "Fale com a Elite"],
+          selecao: { produtos: achados, titulo: `Sua busca: ${busca}`, chips: [busca] },
+        }
       : {
           mensagem: `Não encontrei nada para "${busca}". Que tal escolher pelos botões?`,
           opcoes: ["Feminino", "Masculino", "Bolsas"],
-          produtos: [],
         };
   }
 
-  if (!genero) return { mensagem: "Ótimo! O que você procura?", opcoes: ["Feminino", "Masculino", "Bolsas"], produtos: [] };
+  if (!genero) return { mensagem: "Ótimo! O que você procura?", opcoes: ["Feminino", "Masculino", "Bolsas"] };
 
   let candidatos = produtos.filter(doGenero);
 
@@ -72,24 +84,37 @@ export function respostaGuiada(respostasCliente: string[], produtos: Produto[]):
     const nomes = [...new Map(candidatos.filter((p) => p.categoria).map((p) => [p.categoria!.slug, p.categoria!])).values()]
       .sort((a, b) => a.ordem - b.ordem)
       .map((c) => c.nome);
-    return { mensagem: "Que tipo de calçado você procura?", opcoes: [...nomes.slice(0, 6), "Ver todos"], produtos: [] };
+    return { mensagem: "Que tipo de calçado você procura?", opcoes: [...nomes.slice(0, 6), "Ver todos"] };
   }
   if (categoria !== "*") candidatos = candidatos.filter((p) => p.categoria?.slug === categoria);
 
   const saltos = [...new Set(candidatos.map((p) => p.tipo_salto).filter((s): s is TipoSalto => !!s))];
   if (!salto && genero === "feminino" && saltos.length >= 2)
-    return { mensagem: "Que tipo de salto você prefere?", opcoes: [...saltos.map((s) => SALTOS[s]), "Tanto faz"], produtos: [] };
-  if (salto && salto !== "*") candidatos = candidatos.filter((p) => p.tipo_salto === salto);
+    return { mensagem: "Que tipo de salto você prefere?", opcoes: [...saltos.map((s) => SALTOS[s]), "Tanto faz"] };
 
-  return candidatos.length
-    ? {
-        mensagem: "Separei estas opções para você. Toque em um produto para ver as fotos e verificar a disponibilidade.",
-        opcoes: ["Recomeçar", "Fale com a Elite"],
-        produtos: candidatos.slice(0, 4),
-      }
-    : {
-        mensagem: "No momento não temos opções com essa combinação. Fale com a loja que a equipe te ajuda!",
-        opcoes: ["Fale com a Elite", "Recomeçar"],
-        produtos: [],
-      };
+  // Mesma busca em camadas da IA: se faltar salto exato, completa com parecidos
+  const nomeCategoria = categoria !== "*" ? candidatos[0]?.categoria?.nome : undefined;
+  const criterios: Criterios = {
+    genero: genero === "bolsas" ? "qualquer" : genero,
+    tipo: genero === "bolsas" ? "bolsa" : "calcado",
+    categorias: nomeCategoria ? [nomeCategoria] : [],
+    saltos: salto && salto !== "*" ? [salto] : [],
+    ocasioes: [],
+    cores: [],
+    tamanho: "",
+    termos: "",
+    so_promocao: false,
+  };
+  const r = buscarSelecao(produtos, criterios);
+  const titulo =
+    genero === "bolsas"
+      ? "Bolsas"
+      : [nomeCategoria ?? "Calçados", adjetivoGenero(nomeCategoria ?? "Calçados", genero), salto && salto !== "*" ? `de ${SALTOS[salto].toLowerCase()}` : ""]
+          .filter(Boolean)
+          .join(" ");
+  return {
+    mensagem: "Pronto!",
+    opcoes: ["Recomeçar", "Fale com a Elite"],
+    selecao: { produtos: r.produtos, titulo, chips: chipsDosCriterios(criterios) },
+  };
 }

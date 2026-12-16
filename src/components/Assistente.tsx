@@ -30,7 +30,8 @@ type Fala = {
   papel: "cliente" | "elite";
   texto: string;
   opcoes?: string[];
-  produtos?: ProdutoIndicado[];
+  produtos?: ProdutoIndicado[]; // prévia (até 3)
+  selecao?: { url: string; total: number; titulo: string; slugs: string[] }; // link /selecao com todos
   contato?: boolean; // mostra os WhatsApps das lojas
   erro?: boolean;
 };
@@ -131,13 +132,13 @@ export function Assistente({
           mensagens: historico.slice(-24).map((f) => ({
             papel: f.papel,
             texto: f.texto,
-            produtos: f.produtos?.map((p) => p.slug),
+            produtos: f.selecao?.slugs ?? f.produtos?.map((p) => p.slug),
           })),
         }),
       });
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(json.erro ?? "Não consegui responder agora.");
-      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos }]);
+      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos, selecao: json.selecao }]);
     } catch (e) {
       setFalas((fs) => [
         ...fs,
@@ -237,7 +238,7 @@ export function Assistente({
                 )}
 
                 {f.produtos && f.produtos.length > 0 && (
-                  <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className={`mt-2 grid gap-2 ${f.produtos.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
                     {f.produtos.map((p) => (
                       <Link
                         key={p.slug}
@@ -248,21 +249,29 @@ export function Assistente({
                         <div className="aspect-square overflow-hidden bg-white">
                           <img src={urlImagem(p.foto)} alt={p.nome} className="size-full object-cover" loading="lazy" />
                         </div>
-                        <div className="p-2">
-                          <p className="line-clamp-2 text-xs leading-snug">{p.nome}</p>
+                        <div className="p-1.5">
+                          <p className="line-clamp-2 text-[0.7rem] leading-snug">{p.nome}</p>
                           <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
                             {p.preco_antigo_centavos && p.preco_antigo_centavos > p.preco_centavos && (
-                              <span className="text-[0.7rem] text-cafe-claro line-through">{formatarPreco(p.preco_antigo_centavos)}</span>
+                              <span className="text-[0.6rem] text-cafe-claro line-through">{formatarPreco(p.preco_antigo_centavos)}</span>
                             )}
-                            <span className="text-sm font-semibold text-cafe">{formatarPreco(p.preco_centavos)}</span>
+                            <span className="text-xs font-semibold text-cafe">{formatarPreco(p.preco_centavos)}</span>
                           </p>
-                          <span className="mt-0.5 inline-flex items-center text-[0.7rem] text-cafe-claro group-hover:text-cafe">
-                            Ver produto <IconeSeta className="size-3" />
-                          </span>
                         </div>
                       </Link>
                     ))}
                   </div>
+                )}
+
+                {f.selecao && (
+                  <Link
+                    href={f.selecao.url}
+                    onClick={() => setAberto(false)}
+                    className="mt-2 flex items-center justify-center gap-1.5 rounded-full bg-cafe px-4 py-3 text-center text-sm font-medium text-off shadow-md shadow-cafe/20 hover:bg-preto"
+                  >
+                    Abrir minha seleção completa ({f.selecao.total} {f.selecao.total === 1 ? "produto" : "produtos"})
+                    <IconeSeta className="size-4 shrink-0" />
+                  </Link>
                 )}
               </div>
             ))}

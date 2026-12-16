@@ -3,12 +3,15 @@ import { getProdutos } from "@/lib/catalogo";
 import { formatarPreco } from "@/lib/format";
 import type { Produto } from "@/lib/types";
 import { respostaGuiada } from "@/lib/ajuda-guiada";
+import { buscarSelecao, chipsDosCriterios, urlSelecao, type Criterios } from "@/lib/selecao";
 
 // ---------------------------------------------------------------------
 // Elite Ajuda: assistente de compra. A chave da Anthropic fica só aqui no
 // servidor (variável ANTHROPIC_API_KEY), nunca vai para o navegador.
 // A cada mensagem, o Claude recebe o catálogo real (produtos ativos) e
-// responde em JSON: a fala, botões de resposta rápida e os produtos indicados.
+// responde em JSON: a fala, botões de resposta rápida e, quando já entendeu o
+// pedido, os critérios da seleção. A busca dos produtos é feita aqui no servidor
+// (em camadas, no catálogo real), então a IA nunca inventa produto.
 // ---------------------------------------------------------------------
 
 const MODELO = "claude-opus-5-5";
@@ -17,42 +20,63 @@ const MAX_TEXTO = 400;
 
 type Fala = { papel: "cliente" | "elite"; texto: string; produtos?: string[] };
 
+const lista = (descricao: string, valores?: string[]) => ({
+  type: "array",
+  items: valores ? { type: "string", enum: valores } : { type: "string" },
+  description: descricao,
+});
+
 const FORMATO = {
   type: "json_schema" as const,
   schema: {
     type: "object",
     properties: {
       mensagem: { type: "string", description: "O que a Elite Ajuda diz ao cliente, em português do Brasil." },
-      opcoes: {
-        type: "array",
-        items: { type: "string" },
-        description: "De 0 a 6 respostas rápidas curtas (até 4 palavras) para o cliente tocar.",
-      },
-      produtos: {
-        type: "array",
-        items: { type: "string" },
-        description: "Slugs de até 4 produtos do catálogo para mostrar agora (vazio se ainda está perguntando).",
+      opcoes: lista("De 0 a 6 respostas rápidas curtas (até 4 palavras) para o cliente tocar."),
+      selecao: {
+        type: "object",
+        description: "Critérios da seleção de produtos. pronta=false enquanto ainda está perguntando.",
+        properties: {
+          pronta: { type: "boolean", description: "true quando já dá para montar a seleção de produtos." },
+          titulo: { type: "string", description: "Título curto da seleção, ex.: Sandálias femininas de salto médio. Vazio se pronta=false." },
+          genero: { type: "string", enum: ["feminino", "masculino", "qualquer"] },
+          tipo: { type: "string", enum: ["calcado", "bolsa", "qualquer"] },
+          categorias: lista("Nomes exatos de categorias do catálogo (vazio = todas do tipo/gênero)."),
+          saltos: lista("Tipos de salto aceitos (vazio = tanto faz).", ["alto", "medio", "baixo", "sem_salto"]),
+          ocasioes: lista("Ocasiões (vazio = tanto faz).", ["dia_a_dia", "trabalho", "festa", "esporte"]),
+          cores: lista("Cores pedidas, como aparecem no catálogo (vazio = tanto faz)."),
+          tamanho: { type: "string", description: "Tamanho pedido (ex.: 37) ou vazio." },
+          termos: { type: "string", description: "Palavras específicas pedidas que não cabem nos outros campos (ex.: anabela, couro) ou vazio." },
+          so_promocao: { type: "boolean", description: "true só se o cliente pediu promoções." },
+        },
+        required: ["pronta", "titulo", "genero", "tipo", "categorias", "saltos", "ocasioes", "cores", "tamanho", "termos", "so_promocao"],
+        additionalProperties: false,
       },
     },
-    required: ["mensagem", "opcoes", "produtos"],
+    required: ["mensagem", "opcoes", "selecao"],
     additionalProperties: false,
   },
 };
 
-const INSTRUCOES = `Você é a Elite Ajuda, assistente de compras da loja Elite Calçados & Bolsas, dentro da vitrine virtual da loja. Fale em português do Brasil, com simpatia e elegância, em mensagens curtas (no máximo 2 ou 3 frases), como uma boa vendedora de loja.
+const INSTRUCOES = `Você é a Elite Ajuda, assistente de compras e curadora da vitrine da loja Elite Calçados & Bolsas. Fale em português do Brasil, com simpatia e elegância, em mensagens curtas (no máximo 2 frases), como uma boa vendedora de loja.
 
-Seu objetivo: entender o que o cliente procura e indicar produtos REAIS do catálogo abaixo. Conduza com perguntas progressivas, uma de cada vez, e ofereça respostas rápidas em "opcoes". Um bom caminho:
+Seu objetivo: entender rapidamente o que o cliente procura e montar uma SELEÇÃO de produtos do catálogo para ele. Faça no máximo 3 ou 4 perguntas objetivas, uma por vez, sempre com respostas rápidas em "opcoes". Um bom caminho:
 1. Para quem é (Feminino, Masculino) ou se procura bolsa.
-2. Tipo de calçado (só ofereça categorias que existem no catálogo para essa escolha).
-3. Perguntas específicas conforme a escolha: para sandálias e sapatos femininos, o tipo de salto (alto, médio, baixo, sem salto, tanto faz); a ocasião (dia a dia, trabalho, festa); a cor preferida; o tamanho.
-Pule perguntas que o cliente já respondeu ou que não mudam o resultado, e não passe de umas 4 perguntas antes de mostrar opções. Se o cliente pedir algo direto ("quero ver sandálias pretas"), mostre logo.
+2. Tipo de calçado (ofereça só as categorias que existem no catálogo para essa escolha).
+3. Uma ou duas perguntas que realmente mudam o resultado: para sandálias e sapatos femininos, o tipo de salto (alto, médio, baixo, sem salto, tanto faz); a ocasião (dia a dia, trabalho, festa); cor ou tamanho. Ofereça sempre a opção "Tanto faz".
+Pule o que o cliente já disse. Se ele pedir algo direto ("sandálias pretas 37"), monte a seleção na hora.
+
+Como montar a seleção: preencha "selecao" com pronta=true e os critérios que o cliente escolheu (o que ele não escolheu ou respondeu "tanto faz" fica vazio). O sistema busca no catálogo, traz de 4 a 12 opções e, se faltarem opções exatas, completa com sugestões parecidas. Por isso:
+- Em "mensagem", escreva só uma frase curta e calorosa apresentando a seleção, SEM dizer quantidade, SEM usar a palavra "separei" e sem citar nomes de produtos (o sistema completa com a contagem). Exemplo: "Que delícia de escolha! Olha só o que encontrei para você."
+- Em "titulo", resuma o pedido, ex.: "Sandálias femininas de salto médio", "Bolsas para o trabalho".
+- Em "categorias" e "cores", use os nomes exatamente como aparecem no catálogo.
+- Depois de mostrar a seleção, ofereça em "opcoes" caminhos como "Mudar a cor", "Outro modelo", "Fale com a Elite", "Recomeçar". Se o cliente ajustar algo, monte uma nova seleção com pronta=true.
+Enquanto ainda está perguntando, use pronta=false, titulo vazio e os demais campos como estiverem até agora.
 
 Regras:
-- Em "produtos", use somente slugs exatos que aparecem no catálogo. Nunca invente produtos, cores, tamanhos, preços ou promoções.
-- Ao mostrar produtos, diga em uma frase por que combinam. O cliente toca no produto para ver fotos, escolher cor e tamanho e tocar em "Verificar disponibilidade".
+- Nunca invente produtos, cores, tamanhos, preços ou promoções; use apenas o que existe no catálogo abaixo.
 - Você não sabe o estoque: a equipe confirma a disponibilidade pelo WhatsApp. Não prometa entrega, desconto ou reserva.
-- Se nada do catálogo atender, diga isso com sinceridade e sugira o mais próximo. A opção exata "Fale com a Elite" em "opcoes" mostra ao cliente os WhatsApps das lojas ELITE I e ELITE II; ofereça-a quando fizer sentido.
-- "opcoes" deve trazer respostas curtas e úteis para a pergunta que você acabou de fazer. Depois de mostrar produtos, ofereça caminhos como "Outro modelo", "Fale com a Elite", "Recomeçar".
+- A opção exata "Fale com a Elite" em "opcoes" mostra ao cliente os WhatsApps das lojas ELITE I e ELITE II; ofereça-a quando fizer sentido.
 - Se perguntarem algo fora de compras na loja, responda com gentileza que você ajuda a escolher calçados e bolsas da Elite.`;
 
 const SALTO: Record<string, string> = { alto: "alto", medio: "médio", baixo: "baixo", sem_salto: "sem salto" };
@@ -83,7 +107,7 @@ function validar(corpo: unknown): Fala[] | null {
     const papel = (m as Fala)?.papel;
     const texto = String((m as Fala)?.texto ?? "").trim().slice(0, MAX_TEXTO);
     if ((papel !== "cliente" && papel !== "elite") || !texto) return null;
-    const produtos = Array.isArray((m as Fala).produtos) ? (m as Fala).produtos!.map(String).slice(0, 4) : undefined;
+    const produtos = Array.isArray((m as Fala).produtos) ? (m as Fala).produtos!.map(String).slice(0, 12) : undefined;
     falas.push({ papel, texto, produtos });
   }
   if (falas.at(-1)!.papel !== "cliente") return null;
@@ -111,10 +135,37 @@ const cartao = (p: Produto) => ({
   foto: p.imagens[0]?.caminho ?? null,
 });
 
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Monta a resposta com a seleção: prévia de 3 produtos no chat + link /selecao com todos. */
+function comSelecao(mensagem: string, opcoes: string[], lista: Produto[], exatos: number, titulo: string, chips: string[]) {
+  if (!lista.length)
+    return {
+      mensagem: "Ainda não temos no catálogo uma opção com essa combinação. Quer mudar algum detalhe ou falar com a nossa equipe?",
+      opcoes: ["Outro modelo", "Fale com a Elite", "Recomeçar"],
+      produtos: [],
+    };
+  const parecidos = lista.length - exatos;
+  const contagem =
+    parecidos === 0
+      ? `São ${plural(lista.length, "opção", "opções")} na sua seleção.`
+      : exatos === 0
+        ? `Não achei exatamente essa combinação, então a seleção traz ${plural(lista.length, "opção parecida", "opções parecidas")}.`
+        : `Na seleção: ${plural(exatos, "opção exatamente como você pediu", "opções exatamente como você pediu")} e ${plural(parecidos, "sugestão parecida", "sugestões parecidas")}.`;
+  return {
+    mensagem: `${mensagem.trim()} ${contagem}`.trim(),
+    opcoes,
+    produtos: lista.slice(0, 3).map(cartao),
+    selecao: { url: urlSelecao(lista, exatos, titulo, chips), total: lista.length, titulo, slugs: lista.map((p) => p.slug) },
+  };
+}
+
 /** Sem chave da Anthropic (ou se a IA falhar): perguntas por botões com o catálogo real. */
 function guiado(falas: Fala[], produtos: Produto[]) {
   const r = respostaGuiada(falas.filter((f) => f.papel === "cliente").map((f) => f.texto), produtos);
-  return Response.json({ mensagem: r.mensagem, opcoes: r.opcoes, produtos: r.produtos.map(cartao), modo: "guiado" });
+  if (!r.selecao) return Response.json({ mensagem: r.mensagem, opcoes: r.opcoes, produtos: [], modo: "guiado" });
+  const s = r.selecao;
+  return Response.json({ ...comSelecao(r.mensagem, r.opcoes, s.produtos, s.produtos.length, s.titulo, s.chips), modo: "guiado" });
 }
 
 export async function POST(req: Request) {
@@ -133,7 +184,7 @@ export async function POST(req: Request) {
   const inicio = falas.findIndex((f) => f.papel === "cliente");
   const messages: Anthropic.Beta.BetaMessageParam[] = falas.slice(inicio).map((f) => ({
     role: f.papel === "cliente" ? "user" : "assistant",
-    content: f.produtos?.length ? `${f.texto}\n[Produtos mostrados: ${f.produtos.join(", ")}]` : f.texto,
+    content: f.produtos?.length ? `${f.texto}\n[Seleção mostrada ao cliente: ${f.produtos.join(", ")}]` : f.texto,
   }));
 
   cliente ??= new Anthropic();
@@ -158,18 +209,13 @@ export async function POST(req: Request) {
       return Response.json({ mensagem: "Desculpe, não posso ajudar com isso. Posso te ajudar a escolher um calçado ou uma bolsa?", opcoes: ["Recomeçar"], produtos: [] });
 
     const texto = resposta.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const json = JSON.parse(texto) as { mensagem: string; opcoes: string[]; produtos: string[] };
-    const indicados = json.produtos
-      .map((slug) => produtos.find((p) => p.slug === slug))
-      .filter((p): p is Produto => !!p)
-      .slice(0, 4)
-      .map(cartao);
+    const json = JSON.parse(texto) as { mensagem: string; opcoes: string[]; selecao: Criterios & { pronta: boolean; titulo: string } };
+    const opcoes = json.opcoes.filter((o) => o.trim()).slice(0, 6);
+    if (!json.selecao.pronta) return Response.json({ mensagem: json.mensagem, opcoes, produtos: [] });
 
-    return Response.json({
-      mensagem: json.mensagem,
-      opcoes: json.opcoes.filter((o) => o.trim()).slice(0, 6),
-      produtos: indicados,
-    });
+    const r = buscarSelecao(produtos, json.selecao);
+    const titulo = json.selecao.titulo.trim() || "Sua seleção Elite";
+    return Response.json(comSelecao(json.mensagem, opcoes, r.produtos, r.exatos, titulo, chipsDosCriterios(json.selecao)));
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError)
       return Response.json({ erro: "Muita gente usando agora. Tente de novo em instantes." }, { status: 429 });
