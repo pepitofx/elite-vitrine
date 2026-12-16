@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { EliteAjuda } from "@/components/EliteAjuda";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Elite Ajuda",
-  description: "Responda algumas perguntas e receba sugestões de calçados e bolsas da Elite.",
-};
-
+// A Elite Ajuda agora é o chat flutuante: o link antigo abre a vitrine com o chat aberto.
 export default function PaginaAjuda() {
-  return <EliteAjuda />;
+  redirect("/?ajuda=1");
 }

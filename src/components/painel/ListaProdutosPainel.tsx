@@ -34,7 +34,7 @@ export function ListaProdutosPainel({ produtos }: { produtos: Produto[] }) {
               <img
                 src={urlImagem(p.imagens[0]?.caminho)}
                 alt=""
-                className={`size-16 shrink-0 rounded-xl border border-linha bg-white object-contain p-1 ${p.ativo ? "" : "opacity-40 grayscale"}`}
+                className={`size-16 shrink-0 rounded-xl border border-linha bg-white object-cover ${p.ativo ? "" : "opacity-40 grayscale"}`}
               />
               <div className="min-w-0">
                 <p className="truncate font-medium">{p.nome}</p>

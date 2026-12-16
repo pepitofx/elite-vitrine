@@ -3,6 +3,7 @@ import { getCategorias, getProdutos } from "@/lib/catalogo";
 import { urlImagem } from "@/lib/imagem";
 import { GENEROS } from "@/lib/types";
 import { CartaoProduto } from "@/components/CartaoProduto";
+import { BotaoAjuda } from "@/components/Contato";
 import { IconeBusca, IconeSeta } from "@/components/Icones";
 
 export default async function Home() {
@@ -68,10 +69,10 @@ export default async function Home() {
               Ver tudo
             </Link>
           </div>
-          <Link href="/ajuda" className="mt-3 flex items-center justify-center gap-1 text-sm text-cafe underline-offset-4 hover:underline">
+          <BotaoAjuda className="mx-auto mt-3 block text-center text-sm text-cafe underline-offset-4 hover:underline">
             Não sabe o que escolher? Converse com a <strong className="font-medium">Elite Ajuda</strong>
-            <IconeSeta className="size-4" />
-          </Link>
+            <IconeSeta className="inline size-4 align-[-3px]" />
+          </BotaoAjuda>
         </div>
       </section>
 
@@ -93,7 +94,7 @@ export default async function Home() {
                 className="w-24 shrink-0 snap-start text-center md:w-32"
               >
                 <div className="aspect-square overflow-hidden rounded-full border border-linha bg-white">
-                  <img src={urlImagem(c.foto)} alt="" className="size-full object-contain p-2.5" loading="lazy" />
+                  <img src={urlImagem(c.foto)} alt="" className="size-full object-cover" loading="lazy" />
                 </div>
                 <p className="mt-2 text-xs text-cafe md:text-sm">{c.nome}</p>
               </Link>

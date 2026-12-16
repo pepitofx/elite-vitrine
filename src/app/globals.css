@@ -43,3 +43,15 @@ body {
 .campo:focus {
   border-color: var(--color-cafe);
 }
+
+/* Balão da Elite Ajuda subindo ao abrir o site */
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

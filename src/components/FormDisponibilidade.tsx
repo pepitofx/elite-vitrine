@@ -75,7 +75,7 @@ export function FormDisponibilidade({
         <img
           src={urlImagem(foto ?? produto.imagens[0]?.caminho)}
           alt=""
-          className="size-16 shrink-0 rounded-xl bg-white object-contain p-1"
+          className="size-16 shrink-0 rounded-xl bg-white object-cover"
         />
         <div className="min-w-0 text-sm">
           <p className="truncate font-medium">{produto.nome}</p>

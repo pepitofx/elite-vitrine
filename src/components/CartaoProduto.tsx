@@ -13,7 +13,7 @@ export function CartaoProduto({ produto: p, prioridade = false }: { produto: Pro
           src={urlImagem(foto)}
           alt={p.nome}
           loading={prioridade ? "eager" : "lazy"}
-          className="size-full object-contain p-3 transition duration-500 group-hover:scale-[1.03]"
+          className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
         />
         <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
           {p.lancamento && (

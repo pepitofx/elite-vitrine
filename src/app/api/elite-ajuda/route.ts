@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { getProdutos } from "@/lib/catalogo";
 import { formatarPreco } from "@/lib/format";
 import type { Produto } from "@/lib/types";
+import { respostaGuiada } from "@/lib/ajuda-guiada";
 
 // ---------------------------------------------------------------------
 // Elite Ajuda: assistente de compra. A chave da Anthropic fica só aqui no
@@ -50,8 +51,8 @@ Regras:
 - Em "produtos", use somente slugs exatos que aparecem no catálogo. Nunca invente produtos, cores, tamanhos, preços ou promoções.
 - Ao mostrar produtos, diga em uma frase por que combinam. O cliente toca no produto para ver fotos, escolher cor e tamanho e tocar em "Verificar disponibilidade".
 - Você não sabe o estoque: a equipe confirma a disponibilidade pelo WhatsApp. Não prometa entrega, desconto ou reserva.
-- Se nada do catálogo atender, diga isso com sinceridade, sugira o mais próximo ou que o cliente fale com a loja pelo botão "Entre em contato".
-- "opcoes" deve trazer respostas curtas e úteis para a pergunta que você acabou de fazer. Depois de mostrar produtos, ofereça caminhos como "Ver outras cores", "Outro modelo", "Recomeçar".
+- Se nada do catálogo atender, diga isso com sinceridade e sugira o mais próximo. A opção exata "Fale com a Elite" em "opcoes" mostra ao cliente os WhatsApps das lojas ELITE I e ELITE II; ofereça-a quando fizer sentido.
+- "opcoes" deve trazer respostas curtas e úteis para a pergunta que você acabou de fazer. Depois de mostrar produtos, ofereça caminhos como "Outro modelo", "Fale com a Elite", "Recomeçar".
 - Se perguntarem algo fora de compras na loja, responda com gentileza que você ajuda a escolher calçados e bolsas da Elite.`;
 
 const SALTO: Record<string, string> = { alto: "alto", medio: "médio", baixo: "baixo", sem_salto: "sem salto" };
@@ -102,10 +103,21 @@ function excedeuLimite(ip: string) {
   return recentes.length > 40;
 }
 
-export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY)
-    return Response.json({ erro: "A Elite Ajuda ainda está sendo configurada. Fale com a loja pelo WhatsApp." }, { status: 503 });
+const cartao = (p: Produto) => ({
+  slug: p.slug,
+  nome: p.nome,
+  preco_centavos: p.preco_centavos,
+  preco_antigo_centavos: p.preco_antigo_centavos,
+  foto: p.imagens[0]?.caminho ?? null,
+});
 
+/** Sem chave da Anthropic (ou se a IA falhar): perguntas por botões com o catálogo real. */
+function guiado(falas: Fala[], produtos: Produto[]) {
+  const r = respostaGuiada(falas.filter((f) => f.papel === "cliente").map((f) => f.texto), produtos);
+  return Response.json({ mensagem: r.mensagem, opcoes: r.opcoes, produtos: r.produtos.map(cartao), modo: "guiado" });
+}
+
+export async function POST(req: Request) {
   const ip = req.headers.get("x-nf-client-connection-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
   if (excedeuLimite(ip))
     return Response.json({ erro: "Você mandou muitas mensagens seguidas. Espere alguns minutos ou fale com a loja." }, { status: 429 });
@@ -114,6 +126,7 @@ export async function POST(req: Request) {
   if (!falas) return Response.json({ erro: "Mensagem inválida." }, { status: 400 });
 
   const produtos = await getProdutos();
+  if (!process.env.ANTHROPIC_API_KEY) return guiado(falas, produtos);
   const catalogo = produtos.map(linhaCatalogo).join("\n");
 
   // A primeira fala (boas-vindas) é fixa na tela; a conversa para o Claude começa no cliente.
@@ -150,13 +163,7 @@ export async function POST(req: Request) {
       .map((slug) => produtos.find((p) => p.slug === slug))
       .filter((p): p is Produto => !!p)
       .slice(0, 4)
-      .map((p) => ({
-        slug: p.slug,
-        nome: p.nome,
-        preco_centavos: p.preco_centavos,
-        preco_antigo_centavos: p.preco_antigo_centavos,
-        foto: p.imagens[0]?.caminho ?? null,
-      }));
+      .map(cartao);
 
     return Response.json({
       mensagem: json.mensagem,
@@ -169,6 +176,7 @@ export async function POST(req: Request) {
     if (e instanceof Anthropic.AuthenticationError) console.error("Elite Ajuda: chave da Anthropic inválida");
     else if (e instanceof Anthropic.APIError) console.error(`Elite Ajuda: erro ${e.status}`, e.message);
     else console.error("Elite Ajuda:", e);
-    return Response.json({ erro: "Não consegui responder agora. Tente de novo ou fale com a loja." }, { status: 502 });
+    // A IA falhou: segue com as perguntas por botões para o cliente não ficar sem resposta
+    return guiado(falas, produtos);
   }
 }

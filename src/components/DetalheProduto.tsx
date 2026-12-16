@@ -56,7 +56,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
                 src={urlImagem(img.caminho)}
                 alt={`${p.nome}${cor ? ` ${cor.nome}` : ""}, foto ${i + 1} de ${imagens.length}`}
                 loading={i === 0 ? "eager" : "lazy"}
-                className="size-full shrink-0 snap-center object-contain p-5 md:p-8"
+                className="size-full shrink-0 snap-center object-cover"
               />
             ))}
           </div>
@@ -83,7 +83,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
                   i === fotoAtual ? "border-cafe" : "border-transparent opacity-70"
                 }`}
               >
-                <img src={urlImagem(img.caminho)} alt="" className="size-full object-contain p-1" />
+                <img src={urlImagem(img.caminho)} alt="" className="size-full object-cover" />
               </button>
             ))}
           </div>

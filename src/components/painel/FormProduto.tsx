@@ -88,7 +88,9 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [escolhendoCor, setEscolhendoCor] = useState(false);
   const [corLivre, setCorLivre] = useState("");
   const [preparandoFotos, setPreparandoFotos] = useState(false);
-  const [enquadrando, setEnquadrando] = useState<{ cor: string; foto: Foto } | null>(null);
+  // Fila de fotos para enquadrar: fotos que não são quadradas abrem o editor sozinhas ao subir
+  const [fila, setFila] = useState<{ cor: string; foto: Foto }[]>([]);
+  const enquadrando = fila[0] ?? null;
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -113,15 +115,21 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     if (arquivos.length > vagas) setErro(`Cada cor aceita no máximo ${MAX_FOTOS} fotos.`);
     setPreparandoFotos(true);
     const novas: Foto[] = [];
+    const paraEnquadrar: Foto[] = [];
     for (const arq of lista) {
       try {
         const blob = await comprimirFoto(arq);
-        novas.push({ id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) });
+        const foto: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) };
+        novas.push(foto);
+        const bm = await createImageBitmap(blob);
+        if (Math.abs(bm.width - bm.height) > 0.02 * Math.max(bm.width, bm.height)) paraEnquadrar.push(foto);
+        bm.close();
       } catch {
         setErro("Uma das fotos não pôde ser lida. Tente outra.");
       }
     }
     mudarFotos(chave, (f) => [...f, ...novas].slice(0, MAX_FOTOS));
+    setFila((q) => [...q, ...paraEnquadrar.map((foto) => ({ cor: chave, foto }))]);
     setPreparandoFotos(false);
   }
 
@@ -146,7 +154,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     if (foto.arquivo) URL.revokeObjectURL(foto.preview);
     const nova: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) };
     mudarFotos(cor, (f) => f.map((x) => (x.id === foto.id ? nova : x)));
-    setEnquadrando(null);
+    setFila((q) => q.slice(1));
   }
 
   function tornarPrincipal(chave: string) {
@@ -377,7 +385,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
               <div className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {c.fotos.map((f, i) => (
                   <div key={f.id} className="relative aspect-square overflow-hidden rounded-xl border border-linha bg-white">
-                    <img src={f.preview} alt={`Foto ${i + 1} de ${c.nome}`} className="size-full object-contain p-1" />
+                    <img src={f.preview} alt={`Foto ${i + 1} de ${c.nome}`} className="size-full object-cover" />
                     {i === 0 && (
                       <span className="absolute left-1 top-1 rounded-full bg-cafe px-2 py-0.5 text-[0.6rem] font-medium uppercase text-off">
                         Principal
@@ -393,7 +401,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                     </button>
                     <div className="absolute inset-x-1 bottom-1 flex justify-between">
                       <BotaoFoto disabled={i === 0} onClick={() => moverFoto(c.chave, i, i - 1)} rotulo="Mover para a esquerda">‹</BotaoFoto>
-                      <BotaoFoto onClick={() => setEnquadrando({ cor: c.chave, foto: f })} rotulo="Enquadrar foto">
+                      <BotaoFoto onClick={() => setFila([{ cor: c.chave, foto: f }])} rotulo="Enquadrar foto">
                         <IconeRecorte className="size-4" />
                       </BotaoFoto>
                       <BotaoFoto disabled={i === c.fotos.length - 1} onClick={() => moverFoto(c.chave, i, i + 1)} rotulo="Mover para a direita">›</BotaoFoto>
@@ -517,7 +525,12 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
       )}
 
       {enquadrando && (
-        <Enquadrar src={enquadrando.foto.preview} aoCancelar={() => setEnquadrando(null)} aoConcluir={concluirEnquadramento} />
+        <Enquadrar
+          key={enquadrando.foto.id}
+          src={enquadrando.foto.preview}
+          aoCancelar={() => setFila((q) => q.slice(1))}
+          aoConcluir={concluirEnquadramento}
+        />
       )}
 
       {/* Barra de salvar, sempre visível */}

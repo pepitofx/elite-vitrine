@@ -1,13 +1,22 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Unidade } from "@/lib/types";
 import { linkWhatsApp, mascararTelefone } from "@/lib/format";
 import { Folha } from "./Folha";
+import { Assistente } from "./Assistente";
 import { IconeLocal, IconeTelefone, IconeWhatsApp } from "./Icones";
 
-const ContatoCtx = createContext<{ abrir: () => void; unidades: Unidade[] }>({ abrir: () => {}, unidades: [] });
+const ContatoCtx = createContext<{ abrir: () => void; abrirAjuda: () => void; unidades: Unidade[] }>({
+  abrir: () => {},
+  abrirAjuda: () => {},
+  unidades: [],
+});
+
+/** Abre a janela de chat da Elite Ajuda. */
+export function useAbrirAjuda() {
+  return useContext(ContatoCtx).abrirAjuda;
+}
 
 export function useAbrirContato() {
   return useContext(ContatoCtx).abrir;
@@ -22,25 +31,26 @@ export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; c
   const [aberto, setAberto] = useState(false);
   const abrir = useCallback(() => setAberto(true), []);
   const fechar = useCallback(() => setAberto(false), []);
-  const valor = useMemo(() => ({ abrir, unidades }), [abrir, unidades]);
-  // Na Elite Ajuda o campo de mensagem ocupa a parte de baixo da tela
-  const semFlutuante = usePathname() === "/ajuda";
+  const [ajuda, setAjuda] = useState(false);
+  const abrirAjuda = useCallback(() => setAjuda(true), []);
+  const valor = useMemo(() => ({ abrir, abrirAjuda, unidades }), [abrir, abrirAjuda, unidades]);
+
+  // Links antigos para /ajuda chegam como /?ajuda=1 e já abrem o chat
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("ajuda")) return;
+    url.searchParams.delete("ajuda");
+    history.replaceState(null, "", url);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAjuda(true);
+  }, []);
 
   return (
     <ContatoCtx.Provider value={valor}>
       {children}
 
-      {/* Botão flutuante (alto o bastante para não ficar sob selos no canto da tela) */}
-      {!semFlutuante && (
-      <button
-        type="button"
-        onClick={abrir}
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cafe px-4 py-3 text-sm font-medium text-off shadow-lg shadow-cafe/30 transition hover:bg-preto md:bottom-20 md:right-6"
-      >
-        <IconeWhatsApp className="size-5" />
-        Entre em contato
-      </button>
-      )}
+      {/* Avatar flutuante da Elite Ajuda (chat com IA + WhatsApp das lojas) */}
+      <Assistente unidades={unidades} aberto={ajuda} setAberto={setAjuda} />
 
       <Folha aberta={aberto} aoFechar={fechar} titulo="Fale com a Elite">
         <p className="mb-4 text-sm text-cafe-claro">Escolha a loja para falar com a nossa equipe.</p>
@@ -97,6 +107,15 @@ function CartaoUnidade({ unidade: u }: { unidade: Unidade }) {
         )}
       </div>
     </div>
+  );
+}
+
+export function BotaoAjuda({ className, children }: { className?: string; children: ReactNode }) {
+  const abrir = useAbrirAjuda();
+  return (
+    <button type="button" onClick={abrir} className={className}>
+      {children}
+    </button>
   );
 }
 
