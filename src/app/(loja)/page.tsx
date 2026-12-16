@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getCategorias, getProdutos } from "@/lib/catalogo";
 import { urlImagem } from "@/lib/imagem";
-import { GENEROS } from "@/lib/types";
 import { CartaoProduto } from "@/components/CartaoProduto";
 import { BotaoAjuda } from "@/components/Contato";
-import { IconeBusca, IconeSeta } from "@/components/Icones";
+import { IconeSeta } from "@/components/Icones";
+import { BarraDescoberta } from "@/components/BarraDescoberta";
 
 export default async function Home() {
   const [produtos, categorias] = await Promise.all([getProdutos(), getCategorias()]);
@@ -16,10 +17,10 @@ export default async function Home() {
 
   return (
     <>
-      {/* Banner: inteiro no celular; no computador, recorte suave só em cima e embaixo */}
-      <section className="mx-auto max-w-6xl md:px-4 md:pt-6">
+      {/* Banner de ponta a ponta, que se dissolve no fundo da página */}
+      <section className="relative">
         <h1 className="sr-only">Elite Calçados &amp; Bolsas: vitrine virtual</h1>
-        <picture>
+        <picture className="banner-fusao mx-auto block max-w-[1920px]">
           <source media="(max-width: 767px)" srcSet="/banner-800.jpg" />
           <img
             src="/banner.jpg"
@@ -27,53 +28,45 @@ export default async function Home() {
             width={1536}
             height={1024}
             fetchPriority="high"
-            className="aspect-[3/2] w-full object-cover md:aspect-[16/9] md:rounded-3xl"
+            className="aspect-[4/3] w-full object-cover object-[40%_38%] sm:aspect-[16/9] md:aspect-auto md:h-[min(68vh,620px)] md:object-[center_55%]"
           />
         </picture>
       </section>
 
-      {/* Busca e atalhos, logo abaixo do banner */}
-      <section className="mx-auto max-w-6xl px-4">
-        <div className="mt-4 rounded-3xl border border-linha bg-creme/60 p-4 md:mx-auto md:max-w-3xl md:p-5">
-          <form action="/produtos" className="flex items-center gap-2 rounded-full border border-linha bg-white p-1.5 pl-4">
-            <IconeBusca className="size-5 shrink-0 text-cafe-claro" />
-            <input
-              name="q"
-              type="search"
-              placeholder="Buscar sandália, bolsa, mocassim..."
-              aria-label="Buscar produtos"
-              className="min-w-0 flex-1 bg-transparent py-2 text-[16px] text-preto outline-none placeholder:text-cafe-claro/70"
-            />
-            <button className="rounded-full bg-cafe px-5 py-2.5 text-sm font-medium text-off">Buscar</button>
-          </form>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {GENEROS.filter((g) => g.valor !== "unissex").map((g) => (
-              <Link
-                key={g.valor}
-                href={`/produtos?genero=${g.valor}`}
-                className="rounded-full border border-areia px-4 py-2 text-sm text-cafe hover:bg-cafe hover:text-off"
-              >
-                {g.rotulo}
-              </Link>
-            ))}
-            <Link
-              href="/produtos?lista=promocoes"
-              className="rounded-full border border-areia px-4 py-2 text-sm text-cafe hover:bg-cafe hover:text-off"
-            >
-              Promoções
-            </Link>
-            <Link
-              href="/produtos"
-              className="rounded-full border border-areia px-4 py-2 text-sm text-cafe hover:bg-cafe hover:text-off"
-            >
-              Ver tudo
-            </Link>
+      {/* Barra editorial de descoberta, apoiada na transição do banner */}
+      <section className="relative z-10 mx-auto -mt-7 max-w-6xl px-4 md:-mt-16">
+        <Suspense>
+          <BarraDescoberta />
+        </Suspense>
+
+        {/* Consultoria Elite: chamada para a assistente */}
+        <div className="mt-4 flex items-center gap-4 border-y border-cafe/12 py-4 md:mt-6 md:gap-6 md:py-5">
+          <img
+            src="/avatar-rosto.png"
+            alt=""
+            width={64}
+            height={64}
+            className="size-12 shrink-0 rounded-full border border-cafe/20 object-cover md:size-14"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-cafe-claro">Consultoria Elite</p>
+            <p className="font-serif text-lg font-medium italic leading-snug text-preto md:text-2xl">
+              Responda 3 perguntas e receba uma seleção feita para o seu estilo
+            </p>
           </div>
-          <BotaoAjuda className="mx-auto mt-3 block text-center text-sm text-cafe underline-offset-4 hover:underline">
-            Não sabe o que escolher? Converse com a <strong className="font-medium">Elite Ajuda</strong>
-            <IconeSeta className="inline size-4 align-[-3px]" />
+          <BotaoAjuda
+            iniciar="Quero ajuda com minha escolha"
+            className="hidden shrink-0 rounded-full bg-cafe px-6 py-3 text-xs font-medium uppercase tracking-[0.16em] text-off transition hover:bg-preto sm:block"
+          >
+            Criar minha seleção
           </BotaoAjuda>
         </div>
+        <BotaoAjuda
+          iniciar="Quero ajuda com minha escolha"
+          className="mt-3 w-full rounded-full bg-cafe py-3 text-xs font-medium uppercase tracking-[0.16em] text-off sm:hidden"
+        >
+          Criar minha seleção
+        </BotaoAjuda>
       </section>
 
       {produtos.length === 0 && (
@@ -84,19 +77,26 @@ export default async function Home() {
 
       {/* Categorias */}
       {categoriasComFoto.length > 0 && (
-        <section className="mx-auto max-w-6xl pt-8">
-          <TituloSecao titulo="Categorias" />
-          <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+        <section className="mx-auto max-w-6xl pt-12">
+          <TituloSecao titulo="Categorias" sobretitulo="Explore" />
+          <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:gap-4">
             {categoriasComFoto.map((c) => (
               <Link
                 key={c.id}
                 href={`/produtos?categoria=${c.slug}`}
-                className="w-24 shrink-0 snap-start text-center md:w-32"
+                className="group w-[38%] shrink-0 snap-start sm:w-[24%] md:w-[18%] lg:w-[15%]"
               >
-                <div className="aspect-square overflow-hidden rounded-full border border-linha bg-white">
-                  <img src={urlImagem(c.foto)} alt="" className="size-full object-cover" loading="lazy" />
+                <div className="aspect-[4/5] overflow-hidden rounded-xl border border-cafe/15 bg-white">
+                  <img
+                    src={urlImagem(c.foto)}
+                    alt=""
+                    className="size-full object-cover transition duration-700 ease-out group-hover:scale-105"
+                    loading="lazy"
+                  />
                 </div>
-                <p className="mt-2 text-xs text-cafe md:text-sm">{c.nome}</p>
+                <p className="mt-2.5 text-center text-[0.68rem] font-medium uppercase tracking-[0.18em] text-cafe group-hover:text-preto">
+                  {c.nome}
+                </p>
               </Link>
             ))}
           </div>
@@ -105,8 +105,8 @@ export default async function Home() {
 
       {/* Lançamentos: carrossel horizontal */}
       {lancamentos.length > 0 && (
-        <section className="mx-auto max-w-6xl pt-10">
-          <TituloSecao titulo="Lançamentos" href="/produtos?lista=lancamentos" />
+        <section className="mx-auto max-w-6xl pt-14">
+          <TituloSecao sobretitulo="Novidades" titulo="Lançamentos" href="/produtos?lista=lancamentos" />
           <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
             {lancamentos.map((p, i) => (
               <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[22%]">
@@ -119,8 +119,8 @@ export default async function Home() {
 
       {/* Promoções: grade */}
       {promocoes.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-10">
-          <TituloSecao titulo="Promoções" href="/produtos?lista=promocoes" semPadding />
+        <section className="mx-auto max-w-6xl px-4 pt-14">
+          <TituloSecao sobretitulo="Oportunidades" titulo="Promoções" href="/produtos?lista=promocoes" semPadding />
           <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-4">
             {promocoes.map((p) => (
               <CartaoProduto key={p.id} produto={p} />
@@ -132,13 +132,31 @@ export default async function Home() {
   );
 }
 
-function TituloSecao({ titulo, href, semPadding }: { titulo: string; href?: string; semPadding?: boolean }) {
+function TituloSecao({
+  titulo,
+  sobretitulo,
+  href,
+  semPadding,
+}: {
+  titulo: string;
+  sobretitulo?: string;
+  href?: string;
+  semPadding?: boolean;
+}) {
   return (
-    <div className={`mb-4 flex items-end justify-between ${semPadding ? "" : "px-4"}`}>
-      <h2 className="font-serif text-3xl font-light text-preto">{titulo}</h2>
+    <div className={`mb-5 flex items-end justify-between gap-4 ${semPadding ? "" : "px-4"}`}>
+      <div>
+        {sobretitulo && (
+          <p className="text-[0.65rem] font-medium uppercase tracking-[0.24em] text-cafe-claro">{sobretitulo}</p>
+        )}
+        <h2 className="font-serif text-3xl font-medium leading-tight text-preto md:text-[2.6rem]">{titulo}</h2>
+      </div>
       {href && (
-        <Link href={href} className="flex items-center text-sm text-cafe-claro hover:text-cafe">
-          Ver todos <IconeSeta className="size-4" />
+        <Link
+          href={href}
+          className="link-editorial mb-1.5 flex shrink-0 items-center gap-1 text-[0.68rem] font-medium uppercase tracking-[0.18em] text-cafe"
+        >
+          Ver todos <IconeSeta className="size-3.5" />
         </Link>
       )}
     </div>

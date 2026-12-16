@@ -1,17 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Jost, Inter } from "next/font/google";
+import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
 
 // Tudo é lido do banco a cada visita, para refletir na hora o que a equipe cadastrar.
 export const dynamic = "force-dynamic";
 
-const titulo = Jost({
+// Títulos editoriais (serifada) + texto, menus e preços (sans moderna)
+const titulo = Cormorant_Garamond({
   variable: "--font-titulo",
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
 });
 
-const corpo = Inter({
+const corpo = DM_Sans({
   variable: "--font-corpo",
   subsets: ["latin"],
 });
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#141110",
+  themeColor: "#efe5da",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

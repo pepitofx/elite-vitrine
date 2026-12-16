@@ -46,10 +46,14 @@ export function Assistente({
   unidades,
   aberto,
   setAberto,
+  iniciar,
+  aoIniciar,
 }: {
   unidades: Unidade[];
   aberto: boolean;
   setAberto: (v: boolean) => void;
+  iniciar?: string | null;
+  aoIniciar?: () => void;
 }) {
   const [balao, setBalao] = useState(false);
   const [falas, setFalas] = useState<Fala[]>([BOAS_VINDAS]);
@@ -82,6 +86,14 @@ export function Assistente({
   useEffect(() => {
     if (aberto) fim.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [falas, pensando, aberto]);
+
+  // Abriu o chat por qualquer botão: o balão de boas-vindas não volta nesta visita
+  useEffect(() => {
+    if (!aberto) return;
+    sessionStorage.setItem(CHAVE_BALAO, "1");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBalao(false);
+  }, [aberto]);
 
   function fecharBalao() {
     setBalao(false);
@@ -149,6 +161,17 @@ export function Assistente({
     }
   }
 
+  // Atalho "Criar minha seleção": abre o chat e já começa a triagem (se a conversa ainda não começou)
+  const enviarRef = useRef(enviar);
+  useEffect(() => {
+    enviarRef.current = enviar;
+  });
+  useEffect(() => {
+    if (!aberto || !iniciar) return;
+    aoIniciar?.();
+    if (falas.length === 1 || falas.at(-1)?.selecao) enviarRef.current(iniciar);
+  }, [aberto, iniciar, aoIniciar, falas]);
+
   const ultima = falas.at(-1)!;
 
   return (
@@ -177,7 +200,7 @@ export function Assistente({
             aria-label="Abrir a Elite Ajuda"
             className="size-16 shrink-0 overflow-hidden rounded-full border-2 border-cafe bg-creme shadow-lg shadow-cafe/30 transition hover:scale-105"
           >
-            <img src="/avatar-rosto.png" alt="" className="size-full" />
+            <img src="/avatar-rosto.png" alt="" width={64} height={64} loading="eager" fetchPriority="high" className="size-full object-cover" />
           </button>
         </div>
       )}

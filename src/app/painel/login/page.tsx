@@ -8,7 +8,7 @@ export default function PaginaLogin() {
     <div className="flex min-h-dvh flex-col items-center justify-center bg-cafe px-5 py-10">
       <img src="/logo.png" alt="Elite Calçados & Bolsas" className="h-28 w-auto" />
       <div className="mt-8 w-full max-w-sm rounded-3xl bg-off p-6">
-        <h1 className="font-serif text-2xl font-light">Painel da loja</h1>
+        <h1 className="font-serif font-medium text-2xl">Painel da loja</h1>
         <p className="mt-1 text-sm text-cafe-claro">Entre com o e-mail e a senha da equipe.</p>
         <FormLogin />
       </div>

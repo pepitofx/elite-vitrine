@@ -47,7 +47,7 @@ export function Folha({
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-linha md:hidden" />
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 id={idTitulo} className="font-serif text-2xl font-light text-cafe">
+          <h2 id={idTitulo} className="font-serif font-medium text-2xl text-cafe">
             {titulo}
           </h2>
           <button

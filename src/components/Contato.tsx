@@ -7,13 +7,13 @@ import { Folha } from "./Folha";
 import { Assistente } from "./Assistente";
 import { IconeLocal, IconeTelefone, IconeWhatsApp } from "./Icones";
 
-const ContatoCtx = createContext<{ abrir: () => void; abrirAjuda: () => void; unidades: Unidade[] }>({
+const ContatoCtx = createContext<{ abrir: () => void; abrirAjuda: (iniciar?: string) => void; unidades: Unidade[] }>({
   abrir: () => {},
   abrirAjuda: () => {},
   unidades: [],
 });
 
-/** Abre a janela de chat da Elite Ajuda. */
+/** Abre a janela de chat da Elite Ajuda (opcional: já envia uma primeira resposta). */
 export function useAbrirAjuda() {
   return useContext(ContatoCtx).abrirAjuda;
 }
@@ -32,7 +32,11 @@ export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; c
   const abrir = useCallback(() => setAberto(true), []);
   const fechar = useCallback(() => setAberto(false), []);
   const [ajuda, setAjuda] = useState(false);
-  const abrirAjuda = useCallback(() => setAjuda(true), []);
+  const [iniciar, setIniciar] = useState<string | null>(null);
+  const abrirAjuda = useCallback((primeira?: string) => {
+    setIniciar(typeof primeira === "string" ? primeira : null);
+    setAjuda(true);
+  }, []);
   const valor = useMemo(() => ({ abrir, abrirAjuda, unidades }), [abrir, abrirAjuda, unidades]);
 
   // Links antigos para /ajuda chegam como /?ajuda=1 e já abrem o chat
@@ -50,7 +54,13 @@ export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; c
       {children}
 
       {/* Avatar flutuante da Elite Ajuda (chat com IA + WhatsApp das lojas) */}
-      <Assistente unidades={unidades} aberto={ajuda} setAberto={setAjuda} />
+      <Assistente
+        unidades={unidades}
+        aberto={ajuda}
+        setAberto={setAjuda}
+        iniciar={iniciar}
+        aoIniciar={() => setIniciar(null)}
+      />
 
       <Folha aberta={aberto} aoFechar={fechar} titulo="Fale com a Elite">
         <p className="mb-4 text-sm text-cafe-claro">Escolha a loja para falar com a nossa equipe.</p>
@@ -68,7 +78,7 @@ function CartaoUnidade({ unidade: u }: { unidade: Unidade }) {
   const mensagem = "Olá! Vim pela vitrine virtual da Elite e gostaria de atendimento.";
   return (
     <div className="rounded-2xl border border-linha bg-white p-4">
-      <p className="font-serif text-xl font-light tracking-wide text-preto">{u.nome}</p>
+      <p className="font-serif font-medium text-xl tracking-wide text-preto">{u.nome}</p>
       {u.endereco && (
         <p className="mt-1 flex items-start gap-1.5 text-sm text-cafe-claro">
           <IconeLocal className="mt-0.5 size-4 shrink-0" />
@@ -110,10 +120,19 @@ function CartaoUnidade({ unidade: u }: { unidade: Unidade }) {
   );
 }
 
-export function BotaoAjuda({ className, children }: { className?: string; children: ReactNode }) {
+export function BotaoAjuda({
+  className,
+  children,
+  iniciar,
+}: {
+  className?: string;
+  children: ReactNode;
+  /** Resposta já enviada ao abrir (ex.: "Quero ajuda com minha escolha") */
+  iniciar?: string;
+}) {
   const abrir = useAbrirAjuda();
   return (
-    <button type="button" onClick={abrir} className={className}>
+    <button type="button" onClick={() => abrir(iniciar)} className={className}>
       {children}
     </button>
   );

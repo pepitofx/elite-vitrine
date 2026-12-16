@@ -43,7 +43,7 @@ export default async function PaginaProduto(props: PageProps<"/produto/[slug]">)
       <DetalheProduto produto={p} />
       {relacionados.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 pt-14">
-          <h2 className="mb-4 font-serif text-3xl font-light">Você também pode gostar</h2>
+          <h2 className="mb-4 font-serif font-medium text-3xl">Você também pode gostar</h2>
           <div className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-4">
             {relacionados.map((r) => (
               <CartaoProduto key={r.id} produto={r} />

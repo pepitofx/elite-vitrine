@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Paleta Elite: bege/areia do banner, marrom café do logo e branco só no quadro das fotos */
+/* Paleta Elite: areia/travertino do banner, marrom café do logo e branco só no quadro das fotos */
 @theme {
   --color-preto: #241d1b;
   --color-cafe: #332b29;
@@ -8,7 +8,9 @@
   --color-areia: #c9b29d;
   --color-linha: #dcc8b5;
   --color-creme: #eadbcb;
-  --color-off: #f4ebe1;
+  --color-off: #f4ede4;
+  --color-travertino: #efe5da;
+  --color-areia-clara: #e8dbcc;
   --font-sans: var(--font-corpo), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-titulo), Georgia, serif;
 }
@@ -17,9 +19,63 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Fundo editorial: gradiente areia/travertino + grão mineral bem sutil (fixo, não pesa a rolagem) */
 body {
-  background: var(--color-off);
   color: var(--color-preto);
+  background-color: var(--color-travertino);
+  background-image:
+    radial-gradient(120% 60% at 15% 0%, #f4ede4 0%, transparent 60%),
+    radial-gradient(90% 70% at 100% 40%, #e8dbcc 0%, transparent 65%),
+    linear-gradient(180deg, #efe5da 0%, #f4ede4 45%, #e8dbcc 100%);
+  background-attachment: fixed;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1; /* atrás de todo o conteúdo, acima da cor de fundo */
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27220%27 height=%27220%27%3E%3Cfilter id=%27g%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.85%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 0.2 0 0 0 0 0.17 0 0 0 0 0.16 0 0 0 1 0%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23g)%27/%3E%3C/svg%3E");
+}
+/* Banner que se funde com a página: some suavemente na base (e nas laterais em telas largas) */
+.banner-fusao {
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
+}
+@media (min-width: 1536px) {
+  .banner-fusao {
+    -webkit-mask-image:
+      linear-gradient(to bottom, #000 68%, transparent 100%),
+      linear-gradient(to right, transparent 0%, #000 9%, #000 91%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to bottom, #000 68%, transparent 100%),
+      linear-gradient(to right, transparent 0%, #000 9%, #000 91%, transparent 100%);
+    mask-composite: intersect;
+  }
+}
+
+/* Linha fina animada sob os links editoriais */
+.link-editorial {
+  position: relative;
+  padding-bottom: 0.3rem;
+}
+.link-editorial::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s ease;
+}
+.link-editorial:hover::after,
+.link-editorial[aria-current="page"]::after {
+  transform: scaleX(1);
 }
 
 /* Rolagem horizontal sem barra visível (carrosséis no celular) */
