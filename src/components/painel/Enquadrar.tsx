@@ -90,7 +90,7 @@ export function Enquadrar({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-preto/95 text-off" role="dialog" aria-label="Enquadrar foto">
+    <div className="fixed inset-0 z-50 flex flex-col bg-preto text-off" role="dialog" aria-label="Enquadrar foto">
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" onClick={aoCancelar} className="rounded-full px-3 py-2 text-sm">
           Cancelar
