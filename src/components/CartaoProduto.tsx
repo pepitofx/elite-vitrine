@@ -8,22 +8,22 @@ export function CartaoProduto({ produto: p, prioridade = false }: { produto: Pro
   const promo = p.preco_antigo_centavos && p.preco_antigo_centavos > p.preco_centavos;
   return (
     <Link href={`/produto/${p.slug}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-creme">
+      <div className="relative aspect-square overflow-hidden rounded-2xl border border-linha/60 bg-white">
         <img
           src={urlImagem(foto)}
           alt={p.nome}
           loading={prioridade ? "eager" : "lazy"}
-          className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
+          className="size-full object-contain p-3 transition duration-500 group-hover:scale-[1.03]"
         />
         <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
           {p.lancamento && (
-            <span className="rounded-full bg-off/90 px-2.5 py-1 text-[0.65rem] font-medium uppercase tracking-wider text-cafe">
+            <span className="rounded-full bg-creme px-2.5 py-1 text-[0.65rem] font-medium uppercase tracking-wider text-cafe">
               Lançamento
             </span>
           )}
           {promo && (
             <span className="rounded-full bg-cafe px-2.5 py-1 text-[0.65rem] font-medium uppercase tracking-wider text-off">
-              Oferta
+              Promoção
             </span>
           )}
         </div>

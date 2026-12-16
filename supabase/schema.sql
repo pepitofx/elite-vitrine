@@ -59,7 +59,7 @@ drop trigger if exists produtos_atualizado on produtos;
 create trigger produtos_atualizado before update on produtos
   for each row execute function set_atualizado_em();
 
--- ---------- produto_imagens (até 5 por produto) ----------------------
+-- ---------- produto_imagens (até 5 por cor; cor_id é criado depois de produto_cores) ----------------------
 create table if not exists produto_imagens (
   id          uuid primary key default gen_random_uuid(),
   produto_id  uuid not null references produtos(id) on delete cascade,
@@ -72,8 +72,9 @@ create index if not exists produto_imagens_produto_idx on produto_imagens (produ
 create or replace function limitar_imagens() returns trigger
 language plpgsql as $$
 begin
-  if (select count(*) from produto_imagens where produto_id = new.produto_id) >= 5 then
-    raise exception 'Cada produto pode ter no máximo 5 fotos';
+  if (select count(*) from produto_imagens
+      where produto_id = new.produto_id and cor_id is not distinct from new.cor_id) >= 5 then
+    raise exception 'Cada cor pode ter no máximo 5 fotos';
   end if;
   return new;
 end $$;
@@ -91,6 +92,11 @@ create table if not exists produto_cores (
   ordem       int not null default 0
 );
 create index if not exists produto_cores_produto_idx on produto_cores (produto_id, ordem);
+
+-- Cada foto pertence a uma cor (a galeria troca ao escolher a cor)
+alter table produto_imagens
+  add column if not exists cor_id uuid references produto_cores(id) on delete cascade;
+create index if not exists produto_imagens_cor_idx on produto_imagens (cor_id, ordem);
 
 -- ---------- cor_tamanhos ("Único" ou 33 a 45) ------------------------
 create table if not exists cor_tamanhos (

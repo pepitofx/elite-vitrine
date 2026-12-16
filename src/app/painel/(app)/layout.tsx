@@ -14,7 +14,7 @@ export default async function LayoutPainel({ children }: { children: React.React
 
   return (
     <div className="flex min-h-dvh flex-col bg-off pb-20 md:pb-0">
-      <header className="sticky top-0 z-30 bg-preto text-off">
+      <header className="sticky top-0 z-30 bg-cafe text-off">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-3">
             <img src="/logo.png" alt="" className="h-9 w-auto" />

@@ -51,9 +51,7 @@ export async function POST(request: Request) {
     cliente_telefone: telefone,
     produto_id: produto.id,
     produto_nome: produto.nome,
-    produto_foto: corCadastrada.imagem_id
-      ? (produto.imagens.find((i) => i.id === corCadastrada.imagem_id)?.caminho ?? produto.imagens[0]?.caminho)
-      : produto.imagens[0]?.caminho,
+    produto_foto: (corCadastrada.imagens[0] ?? produto.imagens[0])?.caminho ?? null,
     cor,
     tamanho,
   });

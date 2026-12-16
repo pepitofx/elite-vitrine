@@ -47,7 +47,7 @@ export function CartaoSolicitacao({ s }: { s: Solicitacao }) {
   return (
     <article className={`rounded-2xl border border-linha bg-white p-4 transition ${pendente ? "opacity-60" : ""}`}>
       <div className="flex gap-3">
-        <img src={urlImagem(s.produto_foto)} alt="" className="size-20 shrink-0 rounded-xl bg-creme object-cover" />
+        <img src={urlImagem(s.produto_foto)} alt="" className="size-20 shrink-0 rounded-xl border border-linha bg-white object-contain p-1" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate font-medium">{s.cliente_nome}</p>

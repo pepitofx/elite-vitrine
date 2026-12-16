@@ -10,7 +10,8 @@ import { formatarPreco, ordenarTamanhos } from "@/lib/format";
 import { urlImagem } from "@/lib/imagem";
 import { supabaseNavegador } from "@/lib/supabase-navegador";
 import { comprimirFoto } from "@/lib/comprimir-foto";
-import { IconeFechar, IconeVoltar } from "@/components/Icones";
+import { IconeFechar, IconeRecorte, IconeVoltar } from "@/components/Icones";
+import { Enquadrar } from "./Enquadrar";
 
 const MAX_FOTOS = 5;
 
@@ -52,7 +53,8 @@ const OCASIOES = [
 const NUMEROS = TAMANHOS.filter((t) => t !== "Único");
 
 type Foto = { id: string; caminho?: string; arquivo?: Blob; preview: string };
-type CorForm = { chave: string; nome: string; cor_hex: string | null; imagem_id: string | null; tamanhos: string[] };
+/** chave = id da cor no banco (cores novas já nascem com um id) */
+type CorForm = { chave: string; nome: string; cor_hex: string | null; tamanhos: string[]; fotos: Foto[] };
 
 const centavosDeTexto = (t: string) => {
   const d = t.replace(/\D/g, "").slice(0, 8);
@@ -73,38 +75,42 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
   const [salto, setSalto] = useState<string | null>(produto?.tipo_salto ?? null);
   const [ocasioes, setOcasioes] = useState<string[]>(produto?.ocasioes ?? []);
-  const [fotos, setFotos] = useState<Foto[]>(
-    () => produto?.imagens.map((i) => ({ id: i.id, caminho: i.caminho, preview: urlImagem(i.caminho) })) ?? [],
-  );
   const [cores, setCores] = useState<CorForm[]>(
     () =>
       produto?.cores.map((c) => ({
         chave: c.id,
         nome: c.nome,
         cor_hex: c.cor_hex,
-        imagem_id: c.imagem_id,
         tamanhos: c.tamanhos,
+        fotos: c.imagens.map((i) => ({ id: i.id, caminho: i.caminho, preview: urlImagem(i.caminho) })),
       })) ?? [],
   );
   const [escolhendoCor, setEscolhendoCor] = useState(false);
   const [corLivre, setCorLivre] = useState("");
   const [preparandoFotos, setPreparandoFotos] = useState(false);
+  const [enquadrando, setEnquadrando] = useState<{ cor: string; foto: Foto } | null>(null);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const campoFoto = useRef<HTMLInputElement>(null);
 
   // Libera a memória das prévias de fotos novas ao sair da tela
-  const fotosRef = useRef(fotos);
+  const coresRef = useRef(cores);
   useEffect(() => {
-    fotosRef.current = fotos;
-  }, [fotos]);
-  useEffect(() => () => fotosRef.current.forEach((f) => f.arquivo && URL.revokeObjectURL(f.preview)), []);
+    coresRef.current = cores;
+  }, [cores]);
+  useEffect(
+    () => () => coresRef.current.forEach((c) => c.fotos.forEach((f) => f.arquivo && URL.revokeObjectURL(f.preview))),
+    [],
+  );
 
-  async function adicionarFotos(arquivos: FileList | null) {
+  const mudarFotos = (chave: string, mudar: (fotos: Foto[]) => Foto[]) =>
+    setCores((cs) => cs.map((c) => (c.chave === chave ? { ...c, fotos: mudar(c.fotos) } : c)));
+
+  async function adicionarFotos(chave: string, arquivos: FileList | null) {
     if (!arquivos?.length) return;
-    const vagas = MAX_FOTOS - fotos.length;
+    const cor = cores.find((c) => c.chave === chave)!;
+    const vagas = MAX_FOTOS - cor.fotos.length;
     const lista = [...arquivos].slice(0, vagas);
-    if (arquivos.length > vagas) setErro(`Cada produto aceita no máximo ${MAX_FOTOS} fotos.`);
+    if (arquivos.length > vagas) setErro(`Cada cor aceita no máximo ${MAX_FOTOS} fotos.`);
     setPreparandoFotos(true);
     const novas: Foto[] = [];
     for (const arq of lista) {
@@ -115,13 +121,12 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         setErro("Uma das fotos não pôde ser lida. Tente outra.");
       }
     }
-    setFotos((f) => [...f, ...novas].slice(0, MAX_FOTOS));
+    mudarFotos(chave, (f) => [...f, ...novas].slice(0, MAX_FOTOS));
     setPreparandoFotos(false);
-    if (campoFoto.current) campoFoto.current.value = "";
   }
 
-  function moverFoto(i: number, para: number) {
-    setFotos((f) => {
+  function moverFoto(chave: string, i: number, para: number) {
+    mudarFotos(chave, (f) => {
       const n = [...f];
       const [item] = n.splice(i, 1);
       n.splice(para, 0, item);
@@ -129,11 +134,29 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     });
   }
 
-  function removerFoto(i: number) {
-    const foto = fotos[i];
+  function removerFoto(chave: string, foto: Foto) {
     if (foto.arquivo) URL.revokeObjectURL(foto.preview);
-    setFotos((f) => f.filter((_, j) => j !== i));
-    setCores((cs) => cs.map((c) => (c.imagem_id === foto.id ? { ...c, imagem_id: null } : c)));
+    mudarFotos(chave, (f) => f.filter((x) => x.id !== foto.id));
+  }
+
+  // A foto enquadrada substitui a original (a antiga é apagada ao salvar)
+  function concluirEnquadramento(blob: Blob) {
+    if (!enquadrando) return;
+    const { cor, foto } = enquadrando;
+    if (foto.arquivo) URL.revokeObjectURL(foto.preview);
+    const nova: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) };
+    mudarFotos(cor, (f) => f.map((x) => (x.id === foto.id ? nova : x)));
+    setEnquadrando(null);
+  }
+
+  function tornarPrincipal(chave: string) {
+    setCores((cs) => [...cs.filter((c) => c.chave === chave), ...cs.filter((c) => c.chave !== chave)]);
+  }
+
+  function removerCor(c: CorForm) {
+    if (c.fotos.length && !confirm(`Remover a cor "${c.nome}" e as fotos dela?`)) return;
+    c.fotos.forEach((f) => f.arquivo && URL.revokeObjectURL(f.preview));
+    setCores((cs) => cs.filter((x) => x.chave !== c.chave));
   }
 
   function adicionarCor(nomeCor: string, hex: string | null) {
@@ -145,7 +168,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     }
     // A nova cor já vem com os tamanhos da cor anterior, para agilizar
     const tamanhos = cores.at(-1)?.tamanhos ?? [];
-    setCores((cs) => [...cs, { chave: crypto.randomUUID(), nome: limpo, cor_hex: hex, imagem_id: null, tamanhos }]);
+    setCores((cs) => [...cs, { chave: crypto.randomUUID(), nome: limpo, cor_hex: hex, tamanhos, fotos: [] }]);
     setEscolhendoCor(false);
     setCorLivre("");
     setErro(null);
@@ -175,22 +198,26 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     try {
       // 1) Envia as fotos novas para o Storage
       const db = supabaseNavegador();
-      const enviadas: { id: string; caminho: string }[] = [];
-      for (const [i, f] of fotos.entries()) {
-        if (f.caminho) {
-          enviadas.push({ id: f.id, caminho: f.caminho });
-          continue;
+      const total = cores.reduce((n, c) => n + c.fotos.filter((f) => !f.caminho).length, 0);
+      let enviadas = 0;
+      const caminhos = new Map<string, string>();
+      for (const c of cores)
+        for (const f of c.fotos) {
+          if (f.caminho) continue;
+          setSalvando(`Enviando foto ${++enviadas} de ${total}...`);
+          const caminho = `${id}/${f.id}.jpg`;
+          const { error } = await db.storage
+            .from("produtos")
+            .upload(caminho, f.arquivo!, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+          if (error && !error.message.includes("exists")) throw new Error("Falha ao enviar uma foto. Verifique a internet.");
+          caminhos.set(f.id, caminho);
         }
-        setSalvando(`Enviando foto ${i + 1} de ${fotos.length}...`);
-        const caminho = `${id}/${f.id}.jpg`;
-        const { error } = await db.storage
-          .from("produtos")
-          .upload(caminho, f.arquivo!, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
-        if (error && !error.message.includes("exists")) throw new Error("Falha ao enviar uma foto. Verifique a internet.");
-        enviadas.push({ id: f.id, caminho });
-      }
       // As fotos já enviadas viram "existentes" (se der erro depois, não sobem de novo)
-      setFotos((fs) => fs.map((f) => ({ ...f, caminho: enviadas.find((e) => e.id === f.id)?.caminho ?? f.caminho })));
+      const coresEnviadas = cores.map((c) => ({
+        ...c,
+        fotos: c.fotos.map((f) => ({ ...f, caminho: f.caminho ?? caminhos.get(f.id) })),
+      }));
+      setCores(coresEnviadas);
 
       // 2) Grava o produto, as fotos, as cores e os tamanhos
       setSalvando("Salvando produto...");
@@ -208,8 +235,13 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         ativo,
         tipo_salto: salto,
         ocasioes,
-        imagens: enviadas,
-        cores: cores.map(({ nome, cor_hex, imagem_id, tamanhos }) => ({ nome, cor_hex, imagem_id, tamanhos })),
+        cores: coresEnviadas.map((c) => ({
+          id: c.chave,
+          nome: c.nome,
+          cor_hex: c.cor_hex,
+          tamanhos: c.tamanhos,
+          imagens: c.fotos.map((f) => ({ id: f.id, caminho: f.caminho! })),
+        })),
       });
       if (!r.ok) throw new Error(r.erro);
       router.push("/painel/produtos");
@@ -240,53 +272,6 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
       </Link>
       <h1 className="mt-1 font-serif text-3xl font-light">{produto ? "Editar produto" : "Novo produto"}</h1>
 
-      {/* Fotos */}
-      <Secao titulo={`Fotos (${fotos.length}/${MAX_FOTOS})`} dica="A primeira foto é a principal. Use as setas para mudar a ordem.">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {fotos.map((f, i) => (
-            <div key={f.id} className="relative aspect-[4/5] overflow-hidden rounded-xl bg-creme">
-              <img src={f.preview} alt={`Foto ${i + 1}`} className="size-full object-cover" />
-              {i === 0 && (
-                <span className="absolute left-1 top-1 rounded-full bg-cafe px-2 py-0.5 text-[0.6rem] font-medium uppercase text-off">
-                  Principal
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => removerFoto(i)}
-                aria-label="Remover foto"
-                className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-preto/70 text-off"
-              >
-                <IconeFechar className="size-4" />
-              </button>
-              <div className="absolute inset-x-1 bottom-1 flex justify-between">
-                <BotaoFoto disabled={i === 0} onClick={() => moverFoto(i, i - 1)} rotulo="Mover para a esquerda">‹</BotaoFoto>
-                {i > 0 && (
-                  <BotaoFoto onClick={() => moverFoto(i, 0)} rotulo="Tornar principal" largo>
-                    ★
-                  </BotaoFoto>
-                )}
-                <BotaoFoto disabled={i === fotos.length - 1} onClick={() => moverFoto(i, i + 1)} rotulo="Mover para a direita">›</BotaoFoto>
-              </div>
-            </div>
-          ))}
-          {fotos.length < MAX_FOTOS && (
-            <label className="flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-areia text-center text-sm text-cafe">
-              <span className="text-3xl font-light leading-none">+</span>
-              {preparandoFotos ? "Preparando..." : "Foto"}
-              <input
-                ref={campoFoto}
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                onChange={(e) => adicionarFotos(e.target.files)}
-              />
-            </label>
-          )}
-        </div>
-      </Secao>
-
       {/* Dados principais */}
       <Secao titulo="Produto">
         <Campo rotulo="Nome">
@@ -311,7 +296,13 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
           <Campo rotulo="Preço antigo (opcional)">
             <input
               value={precoAntigo ? formatarPreco(precoAntigo) : ""}
-              onChange={(e) => setPrecoAntigo(centavosDeTexto(e.target.value))}
+              onChange={(e) => {
+                const valor = centavosDeTexto(e.target.value);
+                // Preço antigo preenchido = promoção (dá para desmarcar depois)
+                if (!precoAntigo && valor) setDestaque(true);
+                if (precoAntigo && !valor) setDestaque(false);
+                setPrecoAntigo(valor);
+              }}
               inputMode="numeric"
               placeholder="De R$..."
               className="campo"
@@ -346,15 +337,15 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         <div className="divide-y divide-linha rounded-2xl border border-linha bg-white">
           <Interruptor rotulo="Ativo" dica="Desligado, o produto some da vitrine" valor={ativo} aoMudar={setAtivo} />
           <Interruptor rotulo="Lançamento" dica="Aparece na seção Lançamentos" valor={lancamento} aoMudar={setLancamento} />
-          <Interruptor rotulo="Destaque" dica="Aparece na seção Destaques" valor={destaque} aoMudar={setDestaque} />
+          <Interruptor rotulo="Promoção" dica="Aparece na seção Promoções (liga sozinho com preço antigo)" valor={destaque} aoMudar={setDestaque} />
         </div>
       </Secao>
 
       {/* Cores e tamanhos */}
-      <Secao titulo="Cores e tamanhos" dica="Toque nos números para marcar os tamanhos de cada cor.">
+      <Secao titulo="Cores, fotos e tamanhos" dica="Cada cor tem as suas fotos (até 5). A cor principal aparece primeiro na vitrine.">
         <div className="space-y-3">
-          {cores.map((c) => (
-            <div key={c.chave} className="rounded-2xl border border-linha bg-white p-3">
+          {cores.map((c, ci) => (
+            <div key={c.chave} className={`rounded-2xl border bg-white p-3 ${ci === 0 ? "border-cafe" : "border-linha"}`}>
               <div className="flex items-center gap-2">
                 <span className="size-7 shrink-0 rounded-full border border-linha" style={{ background: c.cor_hex ?? "conic-gradient(#b3261e,#c9a24a,#3f6b4a,#3a6ea5,#b3261e)" }} />
                 <input
@@ -365,11 +356,66 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                 />
                 <button
                   type="button"
-                  onClick={() => setCores((cs) => cs.filter((x) => x.chave !== c.chave))}
+                  onClick={() => removerCor(c)}
                   className="rounded-full px-3 py-1.5 text-xs text-cafe-claro hover:bg-creme"
                 >
                   Remover
                 </button>
+              </div>
+              {ci === 0 ? (
+                <p className="mt-1 text-xs font-medium uppercase tracking-wider text-cafe">★ Cor principal</p>
+              ) : (
+                <button type="button" onClick={() => tornarPrincipal(c.chave)} className="mt-1 text-xs text-cafe underline underline-offset-2">
+                  Definir como cor principal
+                </button>
+              )}
+
+              {/* Fotos desta cor */}
+              <p className="mt-3 text-xs text-cafe-claro">
+                Fotos de {c.nome || "esta cor"} ({c.fotos.length}/{MAX_FOTOS}). A primeira é a principal.
+              </p>
+              <div className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {c.fotos.map((f, i) => (
+                  <div key={f.id} className="relative aspect-square overflow-hidden rounded-xl border border-linha bg-white">
+                    <img src={f.preview} alt={`Foto ${i + 1} de ${c.nome}`} className="size-full object-contain p-1" />
+                    {i === 0 && (
+                      <span className="absolute left-1 top-1 rounded-full bg-cafe px-2 py-0.5 text-[0.6rem] font-medium uppercase text-off">
+                        Principal
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removerFoto(c.chave, f)}
+                      aria-label="Remover foto"
+                      className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-preto/70 text-off"
+                    >
+                      <IconeFechar className="size-4" />
+                    </button>
+                    <div className="absolute inset-x-1 bottom-1 flex justify-between">
+                      <BotaoFoto disabled={i === 0} onClick={() => moverFoto(c.chave, i, i - 1)} rotulo="Mover para a esquerda">‹</BotaoFoto>
+                      <BotaoFoto onClick={() => setEnquadrando({ cor: c.chave, foto: f })} rotulo="Enquadrar foto">
+                        <IconeRecorte className="size-4" />
+                      </BotaoFoto>
+                      <BotaoFoto disabled={i === c.fotos.length - 1} onClick={() => moverFoto(c.chave, i, i + 1)} rotulo="Mover para a direita">›</BotaoFoto>
+                    </div>
+                  </div>
+                ))}
+                {c.fotos.length < MAX_FOTOS && (
+                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-areia text-center text-sm text-cafe">
+                    <span className="text-3xl font-light leading-none">+</span>
+                    {preparandoFotos ? "Preparando..." : "Foto"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      onChange={(e) => {
+                        adicionarFotos(c.chave, e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
               </div>
 
               <div className="mt-3 grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(13,minmax(0,1fr))]">
@@ -389,25 +435,6 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                 <BotaoAtalho onClick={() => atualizarCor(c.chave, { tamanhos: [] })}>Limpar</BotaoAtalho>
               </div>
 
-              {fotos.length > 1 && (
-                <div className="mt-3">
-                  <p className="mb-1.5 text-xs text-cafe-claro">Foto desta cor (opcional): aparece quando o cliente escolhe a cor</p>
-                  <div className="flex gap-1.5">
-                    {fotos.map((f, i) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => atualizarCor(c.chave, { imagem_id: c.imagem_id === f.id ? null : f.id })}
-                        aria-label={`Usar foto ${i + 1} para ${c.nome}`}
-                        aria-pressed={c.imagem_id === f.id}
-                        className={`size-11 overflow-hidden rounded-lg border-2 ${c.imagem_id === f.id ? "border-cafe" : "border-transparent opacity-60"}`}
-                      >
-                        <img src={f.preview} alt="" className="size-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           ))}
 
@@ -487,6 +514,10 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         <button type="button" onClick={excluir} className="mt-8 text-sm text-red-700 underline underline-offset-2">
           Excluir produto
         </button>
+      )}
+
+      {enquadrando && (
+        <Enquadrar src={enquadrando.foto.preview} aoCancelar={() => setEnquadrando(null)} aoConcluir={concluirEnquadramento} />
       )}
 
       {/* Barra de salvar, sempre visível */}

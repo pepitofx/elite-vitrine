@@ -34,13 +34,13 @@ export function ListaProdutosPainel({ produtos }: { produtos: Produto[] }) {
               <img
                 src={urlImagem(p.imagens[0]?.caminho)}
                 alt=""
-                className={`size-16 shrink-0 rounded-xl bg-creme object-cover ${p.ativo ? "" : "opacity-40 grayscale"}`}
+                className={`size-16 shrink-0 rounded-xl border border-linha bg-white object-contain p-1 ${p.ativo ? "" : "opacity-40 grayscale"}`}
               />
               <div className="min-w-0">
                 <p className="truncate font-medium">{p.nome}</p>
                 <p className="text-sm text-cafe">{formatarPreco(p.preco_centavos)}</p>
                 <p className="truncate text-xs text-cafe-claro">
-                  {[p.categoria?.nome, p.lancamento && "Lançamento", p.destaque && "Destaque", `${p.imagens.length} foto(s)`]
+                  {[p.categoria?.nome, p.lancamento && "Lançamento", p.destaque && "Promoção", `${p.imagens.length} foto(s)`]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

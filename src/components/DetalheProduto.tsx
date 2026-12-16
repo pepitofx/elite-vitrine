@@ -7,8 +7,9 @@ import { urlImagem } from "@/lib/imagem";
 import { FormDisponibilidade } from "./FormDisponibilidade";
 
 export function DetalheProduto({ produto: p }: { produto: Produto }) {
-  const [corId, setCorId] = useState<string | null>(p.cores.length === 1 ? p.cores[0].id : null);
-  const corInicial = p.cores.length === 1 ? p.cores[0] : null;
+  // A cor principal já vem escolhida: a galeria mostra as fotos dela
+  const corInicial = p.cores[0] ?? null;
+  const [corId, setCorId] = useState<string | null>(corInicial?.id ?? null);
   const [tamanho, setTamanho] = useState<string | null>(corInicial?.tamanhos.length === 1 ? corInicial.tamanhos[0] : null);
   const [formAberto, setFormAberto] = useState(false);
   const [fotoAtual, setFotoAtual] = useState(0);
@@ -16,7 +17,8 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
 
   const cor = p.cores.find((c) => c.id === corId) ?? null;
   const todosTamanhos = ordenarTamanhos([...new Set(p.cores.flatMap((c) => c.tamanhos))]);
-  const imagens = p.imagens.length ? p.imagens : [{ id: "x", caminho: "", ordem: 0 }];
+  const fotosDaCor = cor?.imagens.length ? cor.imagens : p.imagens;
+  const imagens = fotosDaCor.length ? fotosDaCor : [{ id: "x", caminho: "", ordem: 0 }];
   const promo = p.preco_antigo_centavos && p.preco_antigo_centavos > p.preco_centavos;
 
   const irParaFoto = useCallback((i: number) => {
@@ -30,8 +32,9 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
     setCorId(id);
     if (tamanho && !nova.tamanhos.includes(tamanho)) setTamanho(null);
     if (nova.tamanhos.length === 1) setTamanho(nova.tamanhos[0]);
-    const i = imagens.findIndex((img) => img.id === nova.imagem_id);
-    if (i >= 0) irParaFoto(i);
+    // A galeria troca para as fotos da cor: volta para a primeira
+    trilho.current?.scrollTo({ left: 0 });
+    setFotoAtual(0);
   }
 
   return (
@@ -45,15 +48,15 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
               const el = e.currentTarget;
               setFotoAtual(Math.round(el.scrollLeft / el.clientWidth));
             }}
-            className="sem-barra flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto bg-creme md:rounded-3xl"
+            className="sem-barra flex aspect-square snap-x snap-mandatory overflow-x-auto bg-white md:rounded-3xl"
           >
             {imagens.map((img, i) => (
               <img
                 key={img.id}
                 src={urlImagem(img.caminho)}
-                alt={`${p.nome}, foto ${i + 1} de ${imagens.length}`}
+                alt={`${p.nome}${cor ? ` ${cor.nome}` : ""}, foto ${i + 1} de ${imagens.length}`}
                 loading={i === 0 ? "eager" : "lazy"}
-                className="size-full shrink-0 snap-center object-cover"
+                className="size-full shrink-0 snap-center object-contain p-5 md:p-8"
               />
             ))}
           </div>
@@ -76,11 +79,11 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
                 type="button"
                 onClick={() => irParaFoto(i)}
                 aria-label={`Ver foto ${i + 1}`}
-                className={`aspect-square w-16 overflow-hidden rounded-xl border-2 ${
+                className={`aspect-square w-16 overflow-hidden rounded-xl border-2 bg-white ${
                   i === fotoAtual ? "border-cafe" : "border-transparent opacity-70"
                 }`}
               >
-                <img src={urlImagem(img.caminho)} alt="" className="size-full object-cover" />
+                <img src={urlImagem(img.caminho)} alt="" className="size-full object-contain p-1" />
               </button>
             ))}
           </div>
@@ -180,7 +183,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
           produto={p}
           cor={cor.nome}
           tamanho={tamanho}
-          foto={p.imagens.find((i) => i.id === cor.imagem_id)?.caminho}
+          foto={imagens[0]?.caminho}
         />
       )}
     </div>

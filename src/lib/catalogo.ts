@@ -3,7 +3,7 @@ import { cache } from "react";
 import dadosDemo from "./demo-dados.json";
 import { modoDemo, supabasePublico } from "./supabase";
 import { normalizar, ordenarTamanhos } from "./format";
-import type { Categoria, Filtros, Genero, Produto, TipoSalto, Unidade } from "./types";
+import type { Categoria, Cor, Filtros, Genero, Imagem, Produto, TipoSalto, Unidade } from "./types";
 
 // ---------------------------------------------------------------------
 // Leitura do catálogo. A loja tem algumas centenas de produtos no máximo,
@@ -15,34 +15,38 @@ export const SELECT_PRODUTO = `
   id, nome, slug, descricao, preco_centavos, preco_antigo_centavos, genero,
   lancamento, destaque, ativo, tipo_salto, ocasioes, criado_em,
   categoria:categorias ( id, nome, slug, ordem ),
-  imagens:produto_imagens ( id, caminho, ordem ),
-  cores:produto_cores ( id, nome, cor_hex, imagem_id, ordem, tamanhos:cor_tamanhos ( tamanho ) )
+  imagens:produto_imagens ( id, caminho, ordem, cor_id ),
+  cores:produto_cores ( id, nome, cor_hex, ordem, tamanhos:cor_tamanhos ( tamanho ) )
 `;
 
-export type LinhaProduto = Omit<Produto, "cores" | "categoria"> & {
+export type LinhaProduto = Omit<Produto, "cores" | "categoria" | "imagens"> & {
   categoria: Categoria | Categoria[] | null;
-  cores: (Omit<Produto["cores"][number], "tamanhos"> & { tamanhos: { tamanho: string }[] })[];
+  imagens: (Imagem & { cor_id: string | null })[];
+  cores: (Omit<Cor, "tamanhos" | "imagens"> & { tamanhos: { tamanho: string }[] })[];
 };
+
+const porOrdem = <T extends { ordem: number }>(a: T, b: T) => a.ordem - b.ordem;
 
 export function montarProduto(l: LinhaProduto): Produto {
   const categoria = Array.isArray(l.categoria) ? (l.categoria[0] ?? null) : l.categoria;
-  return {
-    ...l,
-    categoria,
-    imagens: [...l.imagens].sort((a, b) => a.ordem - b.ordem),
-    cores: [...l.cores]
-      .sort((a, b) => a.ordem - b.ordem)
-      .map((c) => ({ ...c, tamanhos: ordenarTamanhos(c.tamanhos.map((t) => t.tamanho)) })),
-  };
+  const semCor = ({ id, caminho, ordem }: Imagem): Imagem => ({ id, caminho, ordem });
+  const cores: Cor[] = [...l.cores].sort(porOrdem).map((c) => ({
+    ...c,
+    tamanhos: ordenarTamanhos(c.tamanhos.map((t) => t.tamanho)),
+    imagens: l.imagens.filter((i) => i.cor_id === c.id).sort(porOrdem).map(semCor),
+  }));
+  // Fotos "do produto" = as da cor principal; se ela não tiver, a primeira cor que tiver; senão, todas.
+  const imagens = cores.find((c) => c.imagens.length)?.imagens ?? [...l.imagens].sort(porOrdem).map(semCor);
+  return { ...l, categoria, cores, imagens };
 }
 
 function catalogoDemo(): { produtos: Produto[]; categorias: Categoria[]; unidades: Unidade[] } {
   const categorias: Categoria[] = dadosDemo.categorias.map((c) => ({ id: `cat-${c.slug}`, ...c }));
   const agora = Date.now();
   const produtos: Produto[] = dadosDemo.produtos.map((p, i) => {
-    const imagens = [
-      ...p.cores.map((_, ci) => ({ id: `${p.slug}-img${ci}`, caminho: `/demo/${p.slug}-${ci + 1}.svg`, ordem: ci })),
-      { id: `${p.slug}-detalhe`, caminho: `/demo/${p.slug}-detalhe.svg`, ordem: p.cores.length },
+    const fotosDaCor = (ci: number): Imagem[] => [
+      { id: `${p.slug}-img${ci}`, caminho: `/demo/${p.slug}-${ci + 1}.svg`, ordem: 0 },
+      ...(ci === 0 ? [{ id: `${p.slug}-detalhe`, caminho: `/demo/${p.slug}-detalhe.svg`, ordem: 1 }] : []),
     ];
     return {
       id: `demo-${p.slug}`,
@@ -59,12 +63,12 @@ function catalogoDemo(): { produtos: Produto[]; categorias: Categoria[]; unidade
       tipo_salto: p.tipo_salto as TipoSalto | null,
       ocasioes: p.ocasioes,
       criado_em: new Date(agora - i * 86_400_000).toISOString(),
-      imagens,
+      imagens: fotosDaCor(0),
       cores: p.cores.map((c, ci) => ({
         id: `${p.slug}-cor${ci}`,
         nome: c.nome,
         cor_hex: c.hex,
-        imagem_id: imagens[ci].id,
+        imagens: fotosDaCor(ci),
         ordem: ci,
         tamanhos: c.tamanhos,
       })),

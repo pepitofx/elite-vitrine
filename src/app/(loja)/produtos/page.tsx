@@ -7,7 +7,7 @@ import type { Filtros } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Produtos" };
 
-const TITULOS: Record<string, string> = { lancamentos: "Lançamentos", destaques: "Destaques" };
+const TITULOS: Record<string, string> = { lancamentos: "Lançamentos", promocoes: "Promoções", destaques: "Promoções" };
 
 export default async function PaginaProdutos(props: PageProps<"/produtos">) {
   const sp = await props.searchParams;
@@ -24,7 +24,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
   const [todos, categorias, opcoes] = await Promise.all([getProdutos(), getCategorias(), getOpcoesFiltro()]);
   let produtos = filtrarProdutos(todos, filtros);
   if (lista === "lancamentos") produtos = produtos.filter((p) => p.lancamento);
-  if (lista === "destaques") produtos = produtos.filter((p) => p.destaque);
+  if (lista === "promocoes" || lista === "destaques") produtos = produtos.filter((p) => p.destaque);
 
   const titulo =
     (lista && TITULOS[lista]) ||

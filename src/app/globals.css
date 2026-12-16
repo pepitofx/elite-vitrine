@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
-/* Paleta Elite: preto, marrom café escuro e off-white */
+/* Paleta Elite: bege/areia do banner, marrom café do logo e branco só no quadro das fotos */
 @theme {
-  --color-preto: #141110;
-  --color-cafe: #342b2b;
-  --color-cafe-claro: #6f6461;
-  --color-areia: #cbc1ba;
-  --color-linha: #e5ded8;
-  --color-creme: #efeae5;
-  --color-off: #f9f7f4;
+  --color-preto: #241d1b;
+  --color-cafe: #332b29;
+  --color-cafe-claro: #77665a;
+  --color-areia: #c9b29d;
+  --color-linha: #dcc8b5;
+  --color-creme: #eadbcb;
+  --color-off: #f4ebe1;
   --font-sans: var(--font-corpo), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-titulo), Georgia, serif;
 }

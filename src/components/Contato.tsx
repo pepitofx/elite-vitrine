@@ -1,31 +1,37 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Unidade } from "@/lib/types";
 import { linkWhatsApp, mascararTelefone } from "@/lib/format";
 import { Folha } from "./Folha";
 import { IconeLocal, IconeTelefone, IconeWhatsApp } from "./Icones";
 
-const ContatoCtx = createContext<() => void>(() => {});
+const ContatoCtx = createContext<{ abrir: () => void; unidades: Unidade[] }>({ abrir: () => {}, unidades: [] });
 
 export function useAbrirContato() {
-  return useContext(ContatoCtx);
+  return useContext(ContatoCtx).abrir;
+}
+
+/** Lojas com WhatsApp cadastrado (ELITE I e ELITE II). */
+export function useUnidades() {
+  return useContext(ContatoCtx).unidades;
 }
 
 export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
   const abrir = useCallback(() => setAberto(true), []);
   const fechar = useCallback(() => setAberto(false), []);
+  const valor = useMemo(() => ({ abrir, unidades }), [abrir, unidades]);
 
   return (
-    <ContatoCtx.Provider value={abrir}>
+    <ContatoCtx.Provider value={valor}>
       {children}
 
-      {/* Botão flutuante */}
+      {/* Botão flutuante (alto o bastante para não ficar sob selos no canto da tela) */}
       <button
         type="button"
         onClick={abrir}
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cafe px-4 py-3 text-sm font-medium text-off shadow-lg shadow-cafe/30 transition hover:bg-preto md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-40 flex items-center gap-2 rounded-full bg-cafe px-4 py-3 text-sm font-medium text-off shadow-lg shadow-cafe/30 transition hover:bg-preto md:bottom-20 md:right-6"
       >
         <IconeWhatsApp className="size-5" />
         Entre em contato

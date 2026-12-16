@@ -19,7 +19,7 @@ const corpo = Inter({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.URL ?? "http://localhost:3000"),
   title: { default: "Elite Calçados & Bolsas", template: "%s | Elite Calçados & Bolsas" },
-  description: "Vitrine virtual da Elite Calçados & Bolsas: lançamentos, destaques e atendimento pelo WhatsApp.",
+  description: "Vitrine virtual da Elite Calçados & Bolsas: lançamentos, promoções e atendimento pelo WhatsApp.",
 };
 
 export const viewport: Viewport = {

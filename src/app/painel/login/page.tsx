@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Painel da loja", robots: { index: fa
 
 export default function PaginaLogin() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-preto px-5 py-10">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-cafe px-5 py-10">
       <img src="/logo.png" alt="Elite Calçados & Bolsas" className="h-28 w-auto" />
       <div className="mt-8 w-full max-w-sm rounded-3xl bg-off p-6">
         <h1 className="font-serif text-2xl font-light">Painel da loja</h1>

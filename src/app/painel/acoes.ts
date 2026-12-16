@@ -54,8 +54,8 @@ export interface ProdutoForm {
   ativo: boolean;
   tipo_salto: string | null;
   ocasioes: string[];
-  imagens: { id: string; caminho: string }[];
-  cores: { nome: string; cor_hex: string | null; imagem_id: string | null; tamanhos: string[] }[];
+  /** Na ordem da tela: a primeira é a cor principal. */
+  cores: { id: string; nome: string; cor_hex: string | null; tamanhos: string[]; imagens: { id: string; caminho: string }[] }[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,12 +67,14 @@ function validar(p: ProdutoForm): string | null {
   if (p.preco_antigo_centavos !== null && p.preco_antigo_centavos <= p.preco_centavos)
     return "O preço antigo (\"de\") precisa ser maior que o preço atual.";
   if (!["feminino", "masculino", "unissex"].includes(p.genero)) return "Escolha o gênero.";
-  if (p.imagens.length > 5) return "No máximo 5 fotos.";
-  if (p.imagens.some((i) => !UUID.test(i.id))) return "Foto inválida.";
   if (p.cores.length === 0) return "Adicione pelo menos uma cor.";
   const nomes = new Set<string>();
   for (const c of p.cores) {
+    if (!UUID.test(c.id)) return "Cor inválida.";
     if (!c.nome.trim()) return "Toda cor precisa de um nome.";
+    if (c.imagens.length > 5) return `No máximo 5 fotos na cor "${c.nome}".`;
+    if (c.imagens.some((i) => !UUID.test(i.id) || (!i.caminho.startsWith(`${p.id}/`) && !i.caminho.startsWith("/"))))
+      return "Foto inválida.";
     if (nomes.has(normalizar(c.nome))) return `A cor "${c.nome}" está repetida.`;
     nomes.add(normalizar(c.nome));
     if (c.tamanhos.length === 0) return `Marque pelo menos um tamanho na cor "${c.nome}".`;
@@ -118,41 +120,45 @@ export async function salvarProduto(p: ProdutoForm): Promise<Resultado> {
     if (error) return { ok: false, erro: "Não foi possível salvar o produto." };
   }
 
-  // Fotos: apaga as removidas (banco e arquivo), atualiza a ordem e insere as novas
+  // Fotos que saíram da tela: apaga do banco e o arquivo
+  const fotos = p.cores.flatMap((c) => c.imagens.map((img, ordem) => ({ ...img, ordem, cor_id: c.id })));
   const { data: atuais } = await db.from("produto_imagens").select("id, caminho").eq("produto_id", p.id);
-  const manter = new Set(p.imagens.map((i) => i.id));
+  const manter = new Set(fotos.map((i) => i.id));
   const removidas = (atuais ?? []).filter((i) => !manter.has(i.id));
   if (removidas.length) {
     await db.from("produto_imagens").delete().in("id", removidas.map((i) => i.id));
     const arquivos = removidas.map((i) => i.caminho).filter((c) => !c.startsWith("/"));
     if (arquivos.length) await db.storage.from("produtos").remove(arquivos);
   }
-  const existentes = new Set((atuais ?? []).map((i) => i.id));
-  for (const [ordem, img] of p.imagens.entries()) {
-    const r = existentes.has(img.id)
-      ? await db.from("produto_imagens").update({ ordem }).eq("id", img.id)
-      : await db.from("produto_imagens").insert({ id: img.id, produto_id: p.id, caminho: img.caminho, ordem });
-    if (r.error) return { ok: false, erro: "Não foi possível salvar as fotos." };
+
+  // Cores: mantém o mesmo id (as fotos ficam ligadas a ele), apaga as removidas e cria as novas
+  const { data: coresAtuais } = await db.from("produto_cores").select("id").eq("produto_id", p.id);
+  const idsAtuais = new Set((coresAtuais ?? []).map((c) => c.id));
+  const idsNovos = new Set(p.cores.map((c) => c.id));
+  const corRemovida = [...idsAtuais].filter((id) => !idsNovos.has(id));
+  if (corRemovida.length) await db.from("produto_cores").delete().in("id", corRemovida);
+  for (const [ordem, c] of p.cores.entries()) {
+    const dadosCor = { nome: c.nome.trim(), cor_hex: c.cor_hex, ordem };
+    const r = idsAtuais.has(c.id)
+      ? await db.from("produto_cores").update(dadosCor).eq("id", c.id)
+      : await db.from("produto_cores").insert({ id: c.id, produto_id: p.id, ...dadosCor });
+    if (r.error) return { ok: false, erro: "Não foi possível salvar as cores." };
   }
 
-  // Cores e tamanhos: recria do zero (os pedidos já guardam uma cópia do nome da cor)
-  await db.from("produto_cores").delete().eq("produto_id", p.id);
-  const { data: cores, error: erroCores } = await db
-    .from("produto_cores")
-    .insert(
-      p.cores.map((c, ordem) => ({
-        produto_id: p.id,
-        nome: c.nome.trim(),
-        cor_hex: c.cor_hex,
-        imagem_id: c.imagem_id && manter.has(c.imagem_id) ? c.imagem_id : null,
-        ordem,
-      })),
-    )
-    .select("id, ordem");
-  if (erroCores || !cores) return { ok: false, erro: "Não foi possível salvar as cores." };
-  const tamanhos = cores.flatMap((c) => p.cores[c.ordem].tamanhos.map((tamanho) => ({ cor_id: c.id, tamanho })));
+  // Tamanhos: recria (os pedidos já guardam uma cópia do tamanho)
+  await db.from("cor_tamanhos").delete().in("cor_id", [...idsNovos]);
+  const tamanhos = p.cores.flatMap((c) => c.tamanhos.map((tamanho) => ({ cor_id: c.id, tamanho })));
   const { error: erroTam } = await db.from("cor_tamanhos").insert(tamanhos);
   if (erroTam) return { ok: false, erro: "Não foi possível salvar os tamanhos." };
+
+  // Fotos: atualiza ordem das existentes e grava as novas, cada uma na sua cor
+  const existentes = new Set((atuais ?? []).map((i) => i.id));
+  for (const f of fotos) {
+    const r = existentes.has(f.id)
+      ? await db.from("produto_imagens").update({ ordem: f.ordem, cor_id: f.cor_id }).eq("id", f.id)
+      : await db.from("produto_imagens").insert({ id: f.id, produto_id: p.id, caminho: f.caminho, ordem: f.ordem, cor_id: f.cor_id });
+    if (r.error) return { ok: false, erro: "Não foi possível salvar as fotos." };
+  }
 
   return { ok: true, id: p.id };
 }

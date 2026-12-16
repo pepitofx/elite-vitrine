@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { Produto } from "@/lib/types";
-import { apenasDigitos, mascararTelefone } from "@/lib/format";
+import { apenasDigitos, linkWhatsApp, mascararTelefone } from "@/lib/format";
 import { urlImagem } from "@/lib/imagem";
 import { Folha } from "./Folha";
-import { IconeCheck } from "./Icones";
+import { IconeCheck, IconeWhatsApp } from "./Icones";
+import { useUnidades } from "./Contato";
 
 type Estado = "editando" | "enviando" | "enviado";
 
@@ -28,6 +29,7 @@ export function FormDisponibilidade({
   const [telefone, setTelefone] = useState("");
   const [estado, setEstado] = useState<Estado>("editando");
   const [erro, setErro] = useState<string | null>(null);
+  const unidades = useUnidades().filter((u) => u.whatsapp);
 
   function fechar() {
     aoFechar();
@@ -69,11 +71,11 @@ export function FormDisponibilidade({
 
   return (
     <Folha aberta={aberto} aoFechar={fechar} titulo={estado === "enviado" ? "Pedido recebido!" : "Verificar disponibilidade"}>
-      <div className="mb-5 flex items-center gap-3 rounded-2xl bg-creme p-3">
+      <div className="mb-5 flex items-center gap-3 rounded-2xl bg-creme/70 p-3">
         <img
           src={urlImagem(foto ?? produto.imagens[0]?.caminho)}
           alt=""
-          className="size-16 shrink-0 rounded-xl object-cover"
+          className="size-16 shrink-0 rounded-xl bg-white object-contain p-1"
         />
         <div className="min-w-0 text-sm">
           <p className="truncate font-medium">{produto.nome}</p>
@@ -102,6 +104,7 @@ export function FormDisponibilidade({
         </div>
       ) : (
         <form onSubmit={enviar} className="space-y-4" noValidate>
+          <p className="text-sm text-cafe-claro">Deixe seu contato e a nossa equipe te chama no WhatsApp.</p>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Seu nome</span>
             <input
@@ -139,6 +142,32 @@ export function FormDisponibilidade({
           <p className="text-center text-xs text-cafe-claro">
             Usaremos seu contato apenas para este atendimento.
           </p>
+
+          {unidades.length > 0 && (
+            <div className="pt-2">
+              <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-cafe-claro">
+                <span className="h-px flex-1 bg-linha" />
+                ou fale direto com a loja
+                <span className="h-px flex-1 bg-linha" />
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {unidades.map((u) => (
+                  <a
+                    key={u.id}
+                    href={linkWhatsApp(
+                      u.whatsapp!,
+                      `Olá! Vi na vitrine virtual da Elite e gostaria de saber se tem disponível: ${produto.nome}, cor ${cor}, ${tamanhoTexto.toLowerCase()}.`,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-2 rounded-full border border-cafe py-3.5 text-sm font-medium text-cafe hover:bg-cafe hover:text-off"
+                  >
+                    <IconeWhatsApp className="size-5" /> {u.nome}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </form>
       )}
     </Folha>

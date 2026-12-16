@@ -18,9 +18,10 @@ export interface Cor {
   id: string;
   nome: string;
   cor_hex: string | null;
-  imagem_id: string | null;
   ordem: number;
   tamanhos: string[];
+  /** Fotos desta cor (até 5). A primeira cor da lista é a cor principal. */
+  imagens: Imagem[];
 }
 
 export interface Produto {
@@ -33,11 +34,13 @@ export interface Produto {
   genero: Genero;
   categoria: Categoria | null;
   lancamento: boolean;
+  /** Coluna antiga "destaque": hoje significa "Promoção". */
   destaque: boolean;
   ativo: boolean;
   tipo_salto: TipoSalto | null;
   ocasioes: string[];
   criado_em: string;
+  /** Fotos da cor principal (ou todas, se as cores ainda não têm fotos). */
   imagens: Imagem[];
   cores: Cor[];
 }
