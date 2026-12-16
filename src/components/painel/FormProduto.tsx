@@ -59,7 +59,7 @@ const OCASIOES = [
 
 const NUMEROS = TAMANHOS.filter((t) => t !== "Único");
 
-/** original = foto do jeito que veio (reduzida), usada em "Ajustar recorte" */
+/** original = foto do jeito que veio (reduzida), usada em "Ajustar enquadramento" */
 type Foto = { id: string; caminho?: string; arquivo?: Blob; preview: string; original?: string };
 /** chave = id da cor no banco (cores novas já nascem com um id) */
 type CorForm = { chave: string; nome: string; cor_hex: string | null; tamanhos: string[]; fotos: Foto[] };
@@ -96,7 +96,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [escolhendoCor, setEscolhendoCor] = useState(false);
   const [corLivre, setCorLivre] = useState("");
   const [preparandoFotos, setPreparandoFotos] = useState(false);
-  // Foto aberta em "Ajustar recorte" (opcional: as fotos já entram no padrão sozinhas)
+  // Foto aberta em "Ajustar enquadramento" (opcional: as fotos já entram no padrão sozinhas)
   const [enquadrando, setEnquadrando] = useState<{ cor: string; foto: Foto } | null>(null);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -410,7 +410,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                     </button>
                     <div className="absolute inset-x-1 bottom-1 flex justify-between">
                       <BotaoFoto disabled={i === 0} onClick={() => moverFoto(c.chave, i, i - 1)} rotulo="Mover para a esquerda">‹</BotaoFoto>
-                      <BotaoFoto onClick={() => setEnquadrando({ cor: c.chave, foto: f })} rotulo="Ajustar recorte">
+                      <BotaoFoto onClick={() => setEnquadrando({ cor: c.chave, foto: f })} rotulo="Ajustar enquadramento">
                         <IconeRecorte className="size-4" />
                       </BotaoFoto>
                       <BotaoFoto disabled={i === c.fotos.length - 1} onClick={() => moverFoto(c.chave, i, i + 1)} rotulo="Mover para a direita">›</BotaoFoto>

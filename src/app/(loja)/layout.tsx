@@ -10,7 +10,7 @@ export default async function LayoutLoja({ children }: { children: React.ReactNo
     <ContatoProvider unidades={unidades}>
       <Cabecalho />
       <main className="flex-1">{children}</main>
-      <Rodape />
+      <Rodape unidades={unidades} />
     </ContatoProvider>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Produto } from "@/lib/types";
-import { formatarPreco } from "@/lib/format";
+import { formatarPreco, textoParcelamento } from "@/lib/format";
 import { urlImagem } from "@/lib/imagem";
 
 export function CartaoProduto({ produto: p, prioridade = false }: { produto: Produto; prioridade?: boolean }) {
@@ -39,6 +39,9 @@ export function CartaoProduto({ produto: p, prioridade = false }: { produto: Pro
             <span className="text-xs text-cafe-claro/80 line-through">{formatarPreco(p.preco_antigo_centavos!)}</span>
           )}
         </p>
+        {textoParcelamento(p.preco_centavos) && (
+          <p className="mt-0.5 text-[0.7rem] leading-snug text-cafe-claro">{textoParcelamento(p.preco_centavos)}</p>
+        )}
         {p.cores.length > 1 && (
           <div className="mt-2 flex items-center gap-1.5" aria-label={`${p.cores.length} cores`}>
             {p.cores.slice(0, 5).map((c) => (

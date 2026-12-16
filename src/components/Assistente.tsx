@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Unidade } from "@/lib/types";
 import { formatarPreco, linkWhatsApp } from "@/lib/format";
 import { urlImagem } from "@/lib/imagem";
-import { IconeFechar, IconeSeta, IconeWhatsApp } from "./Icones";
+import { IconeFechar, IconeLocal, IconeSeta, IconeWhatsApp } from "./Icones";
+import { TabelaMedidas } from "./TabelaMedidas";
+import type { GeneroTabela } from "@/lib/medidas";
 
 // ---------------------------------------------------------------------
 // Assistente flutuante: avatar no canto, balão de boas-vindas e janela de chat
@@ -15,6 +17,7 @@ import { IconeFechar, IconeSeta, IconeWhatsApp } from "./Icones";
 const AJUDA = "Quero ajuda com minha escolha";
 const FALE = "Fale com a Elite";
 const INICIO = "Voltar ao início";
+const MEDIDAS = "Tabela de medidas";
 const CHAVE_BALAO = "elite-balao-fechado";
 const CHAVE_CONVERSA = "elite-conversa";
 
@@ -33,13 +36,14 @@ type Fala = {
   produtos?: ProdutoIndicado[]; // prévia (até 3)
   selecao?: { url: string; total: number; titulo: string; slugs: string[] }; // link /selecao com todos
   contato?: boolean; // mostra os WhatsApps das lojas
+  medidas?: { genero: GeneroTabela; destaque: string | null }; // tabela de medidas visual
   erro?: boolean;
 };
 
 const BOAS_VINDAS: Fala = {
   papel: "elite",
   texto: "Olá! Eu sou a Elite Ajuda, assistente da Elite Calçados & Bolsas. Como posso te ajudar?",
-  opcoes: [AJUDA, FALE],
+  opcoes: [AJUDA, FALE, MEDIDAS],
 };
 
 export function Assistente({
@@ -134,6 +138,21 @@ export function Assistente({
       return;
     }
 
+    if (limpa === MEDIDAS) {
+      // abre na aba do gênero do produto que o cliente está vendo, se der para saber
+      const genero = (document.querySelector("[data-genero]") as HTMLElement | null)?.dataset.genero;
+      setFalas([
+        ...historico,
+        {
+          papel: "elite",
+          texto: "Aqui está a nossa tabela de medidas. Se me disser quantos centímetros mede o seu pé, eu indico o número certo!",
+          medidas: { genero: genero === "masculino" ? "masculino" : "feminino", destaque: null },
+          opcoes: [AJUDA, FALE, INICIO],
+        },
+      ]);
+      return;
+    }
+
     setFalas(historico);
     setPensando(true);
     try {
@@ -150,7 +169,7 @@ export function Assistente({
       });
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(json.erro ?? "Não consegui responder agora.");
-      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos, selecao: json.selecao }]);
+      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos, selecao: json.selecao, medidas: json.medidas }]);
     } catch (e) {
       setFalas((fs) => [
         ...fs,
@@ -247,16 +266,34 @@ export function Assistente({
                 {f.contato && lojas.length > 0 && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {lojas.map((u) => (
-                      <a
-                        key={u.id}
-                        href={linkWhatsApp(u.whatsapp!, "Olá! Vim pela vitrine virtual da Elite e gostaria de atendimento.")}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 rounded-full bg-cafe py-3 text-sm font-medium text-off hover:bg-preto"
-                      >
-                        <IconeWhatsApp className="size-5" /> {u.nome}
-                      </a>
+                      <div key={u.id} className="flex flex-col gap-1.5">
+                        <a
+                          href={linkWhatsApp(u.whatsapp!, "Olá! Vim pela vitrine virtual da Elite e gostaria de atendimento.")}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-2 rounded-full bg-cafe py-3 text-sm font-medium text-off hover:bg-preto"
+                        >
+                          <IconeWhatsApp className="size-5" /> {u.nome}
+                        </a>
+                        {u.endereco && (
+                          <a
+                            href={u.link_mapa ?? undefined}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-start gap-1 px-1 text-[0.7rem] leading-snug text-cafe-claro hover:text-preto"
+                          >
+                            <IconeLocal className="mt-px size-3.5 shrink-0" />
+                            {u.endereco.replace(/, CEP.*$/, "")}
+                          </a>
+                        )}
+                      </div>
                     ))}
+                  </div>
+                )}
+
+                {f.medidas && (
+                  <div className="mt-2 rounded-2xl border border-linha bg-off p-3">
+                    <TabelaMedidas genero={f.medidas.genero} destaque={f.medidas.destaque} compacta />
                   </div>
                 )}
 

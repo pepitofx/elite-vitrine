@@ -1,7 +1,9 @@
 // ---------------------------------------------------------------------
 // Padrão das fotos da vitrine: quadrado 1:1, 1200 x 1200 px, em WebP.
-// Foto retangular entra inteira no quadrado (nada é cortado) e a sobra é
-// pintada com a cor predominante das bordas da própria foto.
+// - Foto de estúdio com fundo liso (bordas de uma cor só): entra inteira e o
+//   fundo liso é estendido até completar o quadrado (não corta o calçado).
+// - Qualquer outra foto (no pé, ambiente, celular): preenche o quadrado
+//   inteiro, centralizada, sem nenhuma faixa. "Ajustar enquadramento" refina.
 // ---------------------------------------------------------------------
 
 export const LADO_FOTO = 1200;
@@ -48,6 +50,35 @@ export function corDasBordas(img: Fonte): string {
   return `#${hex(maior.r)}${hex(maior.g)}${hex(maior.b)}`;
 }
 
+/**
+ * A borda da foto é um fundo liso? Olha a faixa de borda inteira: quase todos os
+ * pontos precisam estar muito perto da cor média (fundo branco/cinza de catálogo).
+ */
+export function fundoLiso(img: Fonte): { liso: boolean; cor: string } {
+  const lado = 96;
+  const k = lado / Math.max(largura(img), altura(img));
+  const w = Math.max(2, Math.round(largura(img) * k));
+  const h = Math.max(2, Math.round(altura(img) * k));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const faixa = 3; // px de borda (na imagem reduzida)
+  const pontos: [number, number, number][] = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (x >= faixa && x < w - faixa && y >= faixa && y < h - faixa) continue;
+      const i = (y * w + x) * 4;
+      pontos.push([data[i], data[i + 1], data[i + 2]]);
+    }
+  const media = [0, 1, 2].map((j) => pontos.reduce((s, p) => s + p[j], 0) / pontos.length);
+  const perto = pontos.filter((p) => Math.hypot(p[0] - media[0], p[1] - media[1], p[2] - media[2]) < 18).length;
+  const hex = (v: number) => Math.round(v).toString(16).padStart(2, "0");
+  return { liso: perto / pontos.length > 0.95, cor: `#${hex(media[0])}${hex(media[1])}${hex(media[2])}` };
+}
+
 /** Exporta o canvas em WebP; se o navegador não gerar WebP (iPhones antigos), usa JPEG. */
 export async function canvasParaFoto(canvas: HTMLCanvasElement, qualidade = 0.86): Promise<Blob> {
   const gerar = (tipo: string) =>
@@ -59,7 +90,7 @@ export async function canvasParaFoto(canvas: HTMLCanvasElement, qualidade = 0.86
   return jpeg;
 }
 
-/** Deixa qualquer foto no padrão da vitrine: 1200 x 1200, sem cortar nada. */
+/** Deixa qualquer foto no padrão da vitrine: 1200 x 1200, sem faixas. */
 export async function padronizarFoto(arquivo: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
   try {
@@ -67,9 +98,13 @@ export async function padronizarFoto(arquivo: Blob): Promise<Blob> {
     canvas.width = canvas.height = LADO_FOTO;
     const ctx = canvas.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = corDasBordas(bitmap);
+    const fundo = fundoLiso(bitmap);
+    // Fundo liso: cabe inteira (contain) e o fundo se estende. Senão: preenche tudo (cover).
+    const k = fundo.liso
+      ? LADO_FOTO / Math.max(bitmap.width, bitmap.height)
+      : LADO_FOTO / Math.min(bitmap.width, bitmap.height);
+    ctx.fillStyle = fundo.cor;
     ctx.fillRect(0, 0, LADO_FOTO, LADO_FOTO);
-    const k = LADO_FOTO / Math.max(bitmap.width, bitmap.height);
     const w = Math.round(bitmap.width * k);
     const h = Math.round(bitmap.height * k);
     ctx.drawImage(bitmap, Math.round((LADO_FOTO - w) / 2), Math.round((LADO_FOTO - h) / 2), w, h);

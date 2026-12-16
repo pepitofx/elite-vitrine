@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getProdutos } from "@/lib/catalogo";
+import { getProdutos, getUnidades } from "@/lib/catalogo";
+import { sugerirTamanho, tabelaParaTexto, type GeneroTabela } from "@/lib/medidas";
 import { formatarPreco } from "@/lib/format";
 import type { Produto } from "@/lib/types";
 import { respostaGuiada } from "@/lib/ajuda-guiada";
@@ -52,8 +53,19 @@ const FORMATO = {
         required: ["pronta", "titulo", "genero", "tipo", "categorias", "saltos", "ocasioes", "cores", "tamanho", "termos", "so_promocao"],
         additionalProperties: false,
       },
+      medidas: {
+        type: "object",
+        description: "Tabela de medidas visual no chat.",
+        properties: {
+          mostrar: { type: "boolean", description: "true quando o cliente tem dúvida de tamanho/numeração ou informou a medida do pé." },
+          genero: { type: "string", enum: ["feminino", "masculino"], description: "Aba da tabela a abrir." },
+          pe_cm: { type: "number", description: "Comprimento do pé em cm que o cliente informou, ou 0 se não informou." },
+        },
+        required: ["mostrar", "genero", "pe_cm"],
+        additionalProperties: false,
+      },
     },
-    required: ["mensagem", "opcoes", "selecao"],
+    required: ["mensagem", "opcoes", "selecao", "medidas"],
     additionalProperties: false,
   },
 };
@@ -72,6 +84,12 @@ Como montar a seleção: preencha "selecao" com pronta=true e os critérios que 
 - Em "categorias" e "cores", use os nomes exatamente como aparecem no catálogo.
 - Depois de mostrar a seleção, ofereça em "opcoes" caminhos como "Mudar a cor", "Outro modelo", "Fale com a Elite", "Recomeçar". Se o cliente ajustar algo, monte uma nova seleção com pronta=true.
 Enquanto ainda está perguntando, use pronta=false, titulo vazio e os demais campos como estiverem até agora.
+
+Pagamento: parcelamos em até 5x sem juros, com parcela mínima de R$ 50,00 (produtos abaixo de R$ 100,00 só à vista). O pagamento é combinado com a equipe no WhatsApp ou na loja.
+
+Tamanhos: use SOMENTE esta tabela oficial (comprimento do pé):
+${tabelaParaTexto()}
+Se o cliente informar quantos centímetros mede o pé, indique o número cuja medida cobre o pé; se ficar entre duas medidas, indique o número maior, para mais conforto. Sempre que houver dúvida de tamanho ou numeração, preencha "medidas" com mostrar=true (o chat exibe a tabela visual e o passo a passo de como medir o pé), a aba do gênero da conversa e pe_cm com a medida informada (0 se não informou). Nos outros casos, mostrar=false e pe_cm=0. Ofereça a resposta rápida "Tabela de medidas" quando fizer sentido.
 
 Regras:
 - Nunca invente produtos, cores, tamanhos, preços ou promoções; use apenas o que existe no catálogo abaixo.
@@ -178,9 +196,10 @@ export async function POST(req: Request) {
   const falas = validar(await req.json().catch(() => null));
   if (!falas) return Response.json({ erro: "Mensagem inválida." }, { status: 400 });
 
-  const produtos = await getProdutos();
+  const [produtos, unidades] = await Promise.all([getProdutos(), getUnidades().catch(() => [])]);
   if (!process.env.ANTHROPIC_API_KEY) return guiado(falas, produtos);
   const catalogo = produtos.map(linhaCatalogo).join("\n");
+  const lojasTexto = unidades.map((u) => `- ${u.nome}: ${u.endereco ?? "endereço não cadastrado"}`).join("\n");
 
   // A primeira fala (boas-vindas) é fixa na tela; a conversa para o Claude começa no cliente.
   const inicio = falas.findIndex((f) => f.papel === "cliente");
@@ -200,7 +219,11 @@ export async function POST(req: Request) {
       system: [
         { type: "text", text: INSTRUCOES },
         // O catálogo muda pouco: fica em cache entre as mensagens da conversa
-        { type: "text", text: `Catálogo atual da loja (${produtos.length} produtos):\n${catalogo}`, cache_control: { type: "ephemeral" } },
+        {
+          type: "text",
+          text: `Lojas (responda com o endereço completo quando perguntarem onde ficam):\n${lojasTexto}\n\nCatálogo atual da loja (${produtos.length} produtos):\n${catalogo}`,
+          cache_control: { type: "ephemeral" },
+        },
       ],
       messages,
     });
@@ -211,13 +234,23 @@ export async function POST(req: Request) {
       return Response.json({ mensagem: "Desculpe, não posso ajudar com isso. Posso te ajudar a escolher um calçado ou uma bolsa?", opcoes: ["Recomeçar"], produtos: [] });
 
     const texto = resposta.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-    const json = JSON.parse(texto) as { mensagem: string; opcoes: string[]; selecao: Criterios & { pronta: boolean; titulo: string } };
+    const json = JSON.parse(texto) as {
+      mensagem: string;
+      opcoes: string[];
+      selecao: Criterios & { pronta: boolean; titulo: string };
+      medidas: { mostrar: boolean; genero: GeneroTabela; pe_cm: number };
+    };
     const opcoes = json.opcoes.filter((o) => o.trim()).slice(0, 6);
-    if (!json.selecao.pronta) return Response.json({ mensagem: json.mensagem, opcoes, produtos: [] });
+    // O tamanho destacado é calculado aqui, pela tabela oficial (a IA não decide sozinha)
+    const genero: GeneroTabela = json.medidas?.genero === "masculino" ? "masculino" : "feminino";
+    const medidas = json.medidas?.mostrar
+      ? { genero, destaque: json.medidas.pe_cm > 0 ? sugerirTamanho(genero, json.medidas.pe_cm) : null }
+      : undefined;
+    if (!json.selecao.pronta) return Response.json({ mensagem: json.mensagem, opcoes, produtos: [], medidas });
 
     const r = buscarSelecao(produtos, json.selecao);
     const titulo = json.selecao.titulo.trim() || "Sua seleção Elite";
-    return Response.json(comSelecao(json.mensagem, opcoes, r.produtos, r.exatos, titulo, chipsDosCriterios(json.selecao)));
+    return Response.json({ ...comSelecao(json.mensagem, opcoes, r.produtos, r.exatos, titulo, chipsDosCriterios(json.selecao)), medidas });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError)
       return Response.json({ erro: "Muita gente usando agora. Tente de novo em instantes." }, { status: 429 });

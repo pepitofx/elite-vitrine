@@ -42,3 +42,21 @@ export function ordenarTamanhos(tamanhos: string[]): string[] {
     return Number(a) - Number(b);
   });
 }
+
+// ---------------------------------------------------------------- parcelamento
+/** Regra da loja: até 5x sem juros, parcela mínima de R$ 50,00. */
+export const PARCELAS_MAX = 5;
+export const PARCELA_MINIMA_CENTAVOS = 5000;
+
+/** Parcelamento do preço atual. null quando não dá 2x ou mais (abaixo de R$ 100,00). */
+export function parcelamento(precoCentavos: number): { parcelas: number; valorCentavos: number } | null {
+  const parcelas = Math.min(PARCELAS_MAX, Math.floor(precoCentavos / PARCELA_MINIMA_CENTAVOS));
+  if (parcelas < 2) return null;
+  return { parcelas, valorCentavos: Math.round(precoCentavos / parcelas) };
+}
+
+/** Ex.: "em até 5x de R$ 57,98 sem juros" (ou null). */
+export function textoParcelamento(precoCentavos: number): string | null {
+  const p = parcelamento(precoCentavos);
+  return p ? `em até ${p.parcelas}x de ${formatarPreco(p.valorCentavos)} sem juros` : null;
+}

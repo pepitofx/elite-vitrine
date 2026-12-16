@@ -106,12 +106,12 @@ export function Enquadrar({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-preto text-off" role="dialog" aria-label="Ajustar recorte">
+    <div className="fixed inset-0 z-50 flex flex-col bg-preto text-off" role="dialog" aria-label="Ajustar enquadramento">
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" onClick={aoCancelar} className="rounded-full px-3 py-2 text-sm">
           Cancelar
         </button>
-        <p className="text-sm font-medium">Ajustar recorte</p>
+        <p className="text-sm font-medium">Ajustar enquadramento</p>
         <button
           type="button"
           onClick={concluir}

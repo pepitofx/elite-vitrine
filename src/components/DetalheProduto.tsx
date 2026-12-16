@@ -2,7 +2,9 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { Produto } from "@/lib/types";
-import { formatarPreco, ordenarTamanhos } from "@/lib/format";
+import { formatarPreco, ordenarTamanhos, textoParcelamento } from "@/lib/format";
+import { Folha } from "./Folha";
+import { TabelaMedidas } from "./TabelaMedidas";
 import { urlImagem } from "@/lib/imagem";
 import { FormDisponibilidade } from "./FormDisponibilidade";
 
@@ -12,6 +14,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
   const [corId, setCorId] = useState<string | null>(corInicial?.id ?? null);
   const [tamanho, setTamanho] = useState<string | null>(corInicial?.tamanhos.length === 1 ? corInicial.tamanhos[0] : null);
   const [formAberto, setFormAberto] = useState(false);
+  const [guiaAberto, setGuiaAberto] = useState(false);
   const [fotoAtual, setFotoAtual] = useState(0);
   const trilho = useRef<HTMLDivElement>(null);
 
@@ -38,7 +41,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2 md:gap-10 md:px-4 md:pt-8">
+    <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2 md:gap-10 md:px-4 md:pt-8" data-genero={p.genero}>
       {/* Galeria: deslize com o dedo no celular */}
       <div className="md:sticky md:top-24 md:self-start">
         <div className="relative">
@@ -102,6 +105,9 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
           )}
           <span className="text-2xl font-semibold text-cafe">{formatarPreco(p.preco_centavos)}</span>
         </p>
+        {textoParcelamento(p.preco_centavos) && (
+          <p className="mt-1 text-sm text-cafe-claro">{textoParcelamento(p.preco_centavos)}</p>
+        )}
 
         {p.descricao && <p className="mt-4 whitespace-pre-line leading-relaxed text-cafe-claro">{p.descricao}</p>}
 
@@ -129,7 +135,18 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
         </div>
 
         <div className="mt-5">
-          <p className="mb-2 text-sm font-medium">Tamanho</p>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium">Tamanho</p>
+            {todosTamanhos.some((t) => t !== "Único") && (
+              <button
+                type="button"
+                onClick={() => setGuiaAberto(true)}
+                className="text-xs text-cafe-claro underline underline-offset-4 hover:text-preto"
+              >
+                Guia de medidas
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             {todosTamanhos.map((t) => {
               const disponivel = !cor || cor.tamanhos.includes(t);
@@ -175,6 +192,10 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
           </p>
         </div>
       </div>
+
+      <Folha aberta={guiaAberto} aoFechar={() => setGuiaAberto(false)} titulo="Guia de medidas">
+        <TabelaMedidas genero={p.genero === "masculino" ? "masculino" : "feminino"} />
+      </Folha>
 
       {cor && tamanho && (
         <FormDisponibilidade

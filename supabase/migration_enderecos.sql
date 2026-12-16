@@ -1,0 +1,3 @@
+-- Endereços oficiais das lojas (continuam editáveis em Painel > Ajustes).
+update unidades set endereco = 'Rua Barão do Rio Branco, 1316, Centro, Sertãozinho-SP, CEP 14160-570', link_mapa = 'https://www.google.com/maps/search/?api=1&query=Rua%20Bar%C3%A3o%20do%20Rio%20Branco%2C%201316%2C%20Centro%2C%20Sert%C3%A3ozinho%20-%20SP%20%2014160-570' where nome = 'ELITE I';
+update unidades set endereco = 'Rua Barão do Rio Branco, 875, Centro, Sertãozinho-SP, CEP 14160-040', link_mapa = 'https://www.google.com/maps/search/?api=1&query=Rua%20Bar%C3%A3o%20do%20Rio%20Branco%2C%20875%2C%20Centro%2C%20Sert%C3%A3ozinho%20-%20SP%20%2014160-040' where nome = 'ELITE II';
