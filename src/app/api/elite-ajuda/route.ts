@@ -148,7 +148,9 @@ function comSelecao(mensagem: string, opcoes: string[], lista: Produto[], exatos
   const parecidos = lista.length - exatos;
   const contagem =
     parecidos === 0
-      ? `São ${plural(lista.length, "opção", "opções")} na sua seleção.`
+      ? lista.length === 1
+        ? "Por enquanto temos 1 opção com esse perfil."
+        : `São ${lista.length} opções na sua seleção.`
       : exatos === 0
         ? `Não achei exatamente essa combinação, então a seleção traz ${plural(lista.length, "opção parecida", "opções parecidas")}.`
         : `Na seleção: ${plural(exatos, "opção exatamente como você pediu", "opções exatamente como você pediu")} e ${plural(parecidos, "sugestão parecida", "sugestões parecidas")}.`;
