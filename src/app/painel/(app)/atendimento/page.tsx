@@ -27,7 +27,7 @@ export default async function Atendimento(props: PageProps<"/painel/atendimento"
 
   return (
     <div>
-      <h1 className="font-serif font-medium text-3xl">Atendimento</h1>
+      <h1 className="font-serif font-semibold tracking-tight text-2xl">Atendimento</h1>
       <p className="mt-1 text-sm text-cafe-claro">Pedidos do botão &quot;Verificar disponibilidade&quot;, do mais novo para o mais antigo.</p>
 
       <div className="sem-barra -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">

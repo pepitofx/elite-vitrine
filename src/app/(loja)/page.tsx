@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCategorias, getProdutos } from "@/lib/catalogo";
-import { urlImagem } from "@/lib/imagem";
 import { CartaoProduto } from "@/components/CartaoProduto";
 import { BotaoAjuda } from "@/components/Contato";
 import { IconeSeta } from "@/components/Icones";
@@ -11,16 +10,32 @@ export default async function Home() {
   const [produtos, categorias] = await Promise.all([getProdutos(), getCategorias()]);
   const lancamentos = produtos.filter((p) => p.lancamento).slice(0, 10);
   const promocoes = produtos.filter((p) => p.destaque).slice(0, 8);
-  const categoriasComFoto = categorias
-    .map((c) => ({ ...c, foto: produtos.find((p) => p.categoria?.slug === c.slug)?.imagens[0]?.caminho }))
-    .filter((c) => c.foto);
+  // Categorias que têm produto ativo, separadas por público (bolsas aparecem no feminino)
+  const ehBolsa = (slug: string) => slug.includes("bolsa");
+  const doGenero = (g: "feminino" | "masculino") =>
+    categorias
+      .filter((c) =>
+        produtos.some(
+          (p) =>
+            p.categoria?.slug === c.slug &&
+            (ehBolsa(c.slug) ? g === "feminino" : p.genero === g || p.genero === "unissex"),
+        ),
+      )
+      .map((c) => ({
+        nome: c.nome,
+        href: ehBolsa(c.slug) ? `/produtos?categoria=${c.slug}` : `/produtos?genero=${g}&categoria=${c.slug}`,
+      }));
+  const linhasCategorias = [
+    { rotulo: "Feminino", href: "/produtos?genero=feminino", itens: doGenero("feminino") },
+    { rotulo: "Masculino", href: "/produtos?genero=masculino", itens: doGenero("masculino") },
+  ].filter((l) => l.itens.length);
 
   return (
     <>
-      {/* Banner de ponta a ponta, que se dissolve no fundo da página */}
+      {/* Banner inteiro, na proporção natural (nada cortado), dissolvendo suavemente nas bordas */}
       <section className="relative">
         <h1 className="sr-only">Elite Calçados &amp; Bolsas: vitrine virtual</h1>
-        <picture className="banner-fusao mx-auto block max-w-[1920px]">
+        <picture className="banner-fusao mx-auto block max-w-[1180px]">
           <source media="(max-width: 767px)" srcSet="/banner-800.jpg" />
           <img
             src="/banner.jpg"
@@ -28,19 +43,68 @@ export default async function Home() {
             width={1536}
             height={1024}
             fetchPriority="high"
-            className="aspect-[4/3] w-full object-cover object-[40%_38%] sm:aspect-[16/9] md:aspect-auto md:h-[min(68vh,620px)] md:object-[center_55%]"
+            className="block h-auto w-full"
           />
         </picture>
       </section>
 
       {/* Barra editorial de descoberta, apoiada na transição do banner */}
-      <section className="relative z-10 mx-auto -mt-7 max-w-6xl px-4 md:-mt-16">
+      <section className="mx-auto mt-3 max-w-6xl px-4 md:mt-5">
         <Suspense>
           <BarraDescoberta />
         </Suspense>
 
+        {/* Categorias só em texto, por público */}
+        {linhasCategorias.length > 0 && (
+          <nav aria-label="Categorias" className="mt-3 divide-y divide-cafe/10 border-y border-cafe/10">
+            {linhasCategorias.map((l) => (
+              <div key={l.rotulo} className="flex items-center gap-4 py-2.5 md:gap-6">
+                <Link
+                  href={l.href}
+                  className="w-24 shrink-0 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-preto md:w-28"
+                >
+                  {l.rotulo}
+                </Link>
+                <div className="sem-barra flex min-w-0 flex-1 gap-5 overflow-x-auto [mask-image:linear-gradient(to_right,#000_90%,transparent)] md:gap-7 md:[mask-image:none]">
+                  {l.itens.map((c) => (
+                    <Link
+                      key={c.href}
+                      href={c.href}
+                      className="link-editorial shrink-0 whitespace-nowrap pt-1 text-[0.8rem] text-cafe-claro hover:text-preto"
+                    >
+                      {c.nome}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </nav>
+        )}
+      </section>
+
+      {produtos.length === 0 && (
+        <p className="mx-auto max-w-6xl px-4 py-16 text-center text-cafe-claro">
+          Em breve, novidades na nossa vitrine. Enquanto isso, fale com a gente pelo WhatsApp.
+        </p>
+      )}
+
+      {/* Lançamentos: carrossel horizontal */}
+      {lancamentos.length > 0 && (
+        <section className="mx-auto max-w-6xl pt-8">
+          <TituloSecao sobretitulo="Novidades" titulo="Lançamentos" href="/produtos?lista=lancamentos" />
+          <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+            {lancamentos.map((p, i) => (
+              <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[22%]">
+                <CartaoProduto produto={p} prioridade={i < 2} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="mx-auto max-w-6xl px-4 pt-10">
         {/* Consultoria Elite: chamada para a assistente */}
-        <div className="mt-4 flex items-center gap-4 border-y border-cafe/12 py-4 md:mt-6 md:gap-6 md:py-5">
+        <div className="flex items-center gap-4 border-y border-cafe/12 py-4 md:mt-6 md:gap-6 md:py-5">
           <img
             src="/avatar-rosto.png"
             alt=""
@@ -50,7 +114,7 @@ export default async function Home() {
           />
           <div className="min-w-0 flex-1">
             <p className="text-[0.65rem] font-medium uppercase tracking-[0.22em] text-cafe-claro">Consultoria Elite</p>
-            <p className="font-serif text-lg font-medium italic leading-snug text-preto md:text-2xl">
+            <p className="text-base font-semibold leading-snug tracking-tight text-preto md:text-xl">
               Responda 3 perguntas e receba uma seleção feita para o seu estilo
             </p>
           </div>
@@ -68,54 +132,6 @@ export default async function Home() {
           Criar minha seleção
         </BotaoAjuda>
       </section>
-
-      {produtos.length === 0 && (
-        <p className="mx-auto max-w-6xl px-4 py-16 text-center text-cafe-claro">
-          Em breve, novidades na nossa vitrine. Enquanto isso, fale com a gente pelo WhatsApp.
-        </p>
-      )}
-
-      {/* Categorias */}
-      {categoriasComFoto.length > 0 && (
-        <section className="mx-auto max-w-6xl pt-12">
-          <TituloSecao titulo="Categorias" sobretitulo="Explore" />
-          <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:gap-4">
-            {categoriasComFoto.map((c) => (
-              <Link
-                key={c.id}
-                href={`/produtos?categoria=${c.slug}`}
-                className="group w-[38%] shrink-0 snap-start sm:w-[24%] md:w-[18%] lg:w-[15%]"
-              >
-                <div className="aspect-[4/5] overflow-hidden rounded-xl border border-cafe/15 bg-white">
-                  <img
-                    src={urlImagem(c.foto)}
-                    alt=""
-                    className="size-full object-cover transition duration-700 ease-out group-hover:scale-105"
-                    loading="lazy"
-                  />
-                </div>
-                <p className="mt-2.5 text-center text-[0.68rem] font-medium uppercase tracking-[0.18em] text-cafe group-hover:text-preto">
-                  {c.nome}
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Lançamentos: carrossel horizontal */}
-      {lancamentos.length > 0 && (
-        <section className="mx-auto max-w-6xl pt-14">
-          <TituloSecao sobretitulo="Novidades" titulo="Lançamentos" href="/produtos?lista=lancamentos" />
-          <div className="sem-barra flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
-            {lancamentos.map((p, i) => (
-              <div key={p.id} className="w-[44%] shrink-0 snap-start sm:w-[30%] lg:w-[22%]">
-                <CartaoProduto produto={p} prioridade={i < 2} />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Promoções: grade */}
       {promocoes.length > 0 && (
@@ -149,7 +165,7 @@ function TituloSecao({
         {sobretitulo && (
           <p className="text-[0.65rem] font-medium uppercase tracking-[0.24em] text-cafe-claro">{sobretitulo}</p>
         )}
-        <h2 className="font-serif text-3xl font-medium leading-tight text-preto md:text-[2.6rem]">{titulo}</h2>
+        <h2 className="font-serif text-2xl font-semibold leading-tight tracking-tight text-preto md:text-3xl">{titulo}</h2>
       </div>
       {href && (
         <Link

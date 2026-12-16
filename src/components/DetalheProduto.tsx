@@ -95,7 +95,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
         {p.categoria && (
           <p className="text-xs uppercase tracking-[0.25em] text-cafe-claro">{p.categoria.nome}</p>
         )}
-        <h1 className="mt-1 font-serif font-medium text-3xl leading-tight md:text-4xl">{p.nome}</h1>
+        <h1 className="mt-1 font-serif font-semibold tracking-tight text-2xl leading-tight md:text-3xl">{p.nome}</h1>
         <p className="mt-2 flex items-baseline gap-3">
           {promo && (
             <span className="text-cafe-claro line-through">{formatarPreco(p.preco_antigo_centavos!)}</span>

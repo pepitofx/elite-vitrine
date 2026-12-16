@@ -31,7 +31,7 @@ export default async function PaginaSelecao(props: PageProps<"/selecao">) {
         />
         <div className="mt-3 flex-1 md:mt-0">
           <p className="text-xs uppercase tracking-[0.2em] text-cafe-claro">Sua seleção Elite</p>
-          <h1 className="mt-1 font-serif font-medium text-2xl leading-tight md:text-4xl">{s.titulo}</h1>
+          <h1 className="mt-1 font-serif font-semibold tracking-tight text-2xl leading-tight md:text-3xl">{s.titulo}</h1>
           {s.chips.length > 0 && (
             <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="O que você pediu">
               {s.chips.map((c) => (
@@ -57,7 +57,7 @@ export default async function PaginaSelecao(props: PageProps<"/selecao">) {
 
       {s.produtos.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-linha px-6 py-12 text-center">
-          <p className="font-serif font-medium text-2xl text-cafe">Esta seleção não está mais disponível</p>
+          <p className="font-serif font-semibold text-2xl text-cafe">Esta seleção não está mais disponível</p>
           <p className="mt-2 text-sm text-cafe-claro">
             Os produtos podem ter saído do catálogo. Peça uma nova seleção para a assistente ou veja todos os produtos.
           </p>
@@ -105,7 +105,7 @@ function Grade({
     <section className="mt-7">
       {titulo ? (
         <>
-          <h2 className="font-serif font-medium text-xl md:text-2xl">{titulo}</h2>
+          <h2 className="font-serif font-semibold text-xl md:text-2xl">{titulo}</h2>
           {subtitulo && <p className="mt-1 text-sm text-cafe-claro">{subtitulo}</p>}
         </>
       ) : (

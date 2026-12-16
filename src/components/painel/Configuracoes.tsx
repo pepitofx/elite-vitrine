@@ -20,7 +20,7 @@ export function FormUnidade({ unidade: u }: { unidade: Unidade }) {
       }
       className="space-y-3 rounded-2xl border border-linha bg-white p-4"
     >
-      <p className="font-serif font-medium text-xl">{u.nome}</p>
+      <p className="font-serif font-semibold text-xl">{u.nome}</p>
       <Rotulo texto="WhatsApp (com DDD)">
         <input name="whatsapp" defaultValue={zap} inputMode="tel" placeholder="(16) 99999-9999" className="campo" />
       </Rotulo>

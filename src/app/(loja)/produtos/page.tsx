@@ -33,7 +33,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-6">
-      <h1 className="mb-4 font-serif font-medium text-3xl md:text-4xl">{titulo}</h1>
+      <h1 className="mb-4 font-serif font-semibold tracking-tight text-2xl md:text-3xl">{titulo}</h1>
       <Suspense>
         <BarraFiltros opcoes={{ categorias, ...opcoes }} total={produtos.length} />
       </Suspense>
@@ -46,7 +46,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
         </div>
       ) : (
         <div className="mt-10 rounded-2xl border border-dashed border-linha px-6 py-12 text-center">
-          <p className="font-serif font-medium text-2xl text-cafe">Nenhum produto encontrado</p>
+          <p className="font-serif font-semibold text-2xl text-cafe">Nenhum produto encontrado</p>
           <p className="mt-2 text-sm text-cafe-claro">
             Tente tirar algum filtro, ou fale com a gente: podemos ter o que você procura na loja.
           </p>

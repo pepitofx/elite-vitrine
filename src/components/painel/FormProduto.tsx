@@ -278,7 +278,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
       <Link href="/painel/produtos" className="inline-flex items-center gap-1 text-sm text-cafe-claro">
         <IconeVoltar className="size-4" /> Produtos
       </Link>
-      <h1 className="mt-1 font-serif font-medium text-3xl">{produto ? "Editar produto" : "Novo produto"}</h1>
+      <h1 className="mt-1 font-serif font-semibold tracking-tight text-2xl">{produto ? "Editar produto" : "Novo produto"}</h1>
 
       {/* Dados principais */}
       <Secao titulo="Produto">

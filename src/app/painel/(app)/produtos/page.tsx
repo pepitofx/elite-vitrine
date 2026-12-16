@@ -7,7 +7,7 @@ export default async function ProdutosPainel() {
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="font-serif font-medium text-3xl">Produtos</h1>
+        <h1 className="font-serif font-semibold tracking-tight text-2xl">Produtos</h1>
         <Link href="/painel/produtos/novo" className="rounded-full bg-cafe px-5 py-2.5 text-sm font-medium text-off">
           + Novo produto
         </Link>

@@ -1,21 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, DM_Sans } from "next/font/google";
+import { Poppins } from "next/font/google";
 import "./globals.css";
 
 // Tudo é lido do banco a cada visita, para refletir na hora o que a equipe cadastrar.
 export const dynamic = "force-dynamic";
 
-// Títulos editoriais (serifada) + texto, menus e preços (sans moderna)
-const titulo = Cormorant_Garamond({
-  variable: "--font-titulo",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-});
-
-const corpo = DM_Sans({
+// Uma única família geométrica e limpa para o site inteiro (títulos em 600/700, textos em 400/500)
+const poppins = Poppins({
   variable: "--font-corpo",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -30,7 +24,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${titulo.variable} ${corpo.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${poppins.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>
   );

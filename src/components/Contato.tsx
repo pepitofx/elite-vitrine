@@ -78,7 +78,7 @@ function CartaoUnidade({ unidade: u }: { unidade: Unidade }) {
   const mensagem = "Olá! Vim pela vitrine virtual da Elite e gostaria de atendimento.";
   return (
     <div className="rounded-2xl border border-linha bg-white p-4">
-      <p className="font-serif font-medium text-xl tracking-wide text-preto">{u.nome}</p>
+      <p className="font-serif font-semibold text-xl tracking-wide text-preto">{u.nome}</p>
       {u.endereco && (
         <p className="mt-1 flex items-start gap-1.5 text-sm text-cafe-claro">
           <IconeLocal className="mt-0.5 size-4 shrink-0" />

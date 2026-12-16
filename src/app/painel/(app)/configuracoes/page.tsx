@@ -13,7 +13,7 @@ export default async function Configuracoes() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="font-serif font-medium text-3xl">Ajustes</h1>
+        <h1 className="font-serif font-semibold tracking-tight text-2xl">Ajustes</h1>
         <p className="mt-1 text-sm text-cafe-claro">Contato das lojas, mostrado no botão &quot;Entre em contato&quot; da vitrine.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {(unidades as Unidade[] | null)?.map((u) => <FormUnidade key={u.id} unidade={u} />)}
@@ -21,7 +21,7 @@ export default async function Configuracoes() {
       </section>
 
       <section>
-        <h2 className="font-serif font-medium text-2xl">Categorias</h2>
+        <h2 className="font-serif font-semibold text-2xl">Categorias</h2>
         <p className="mt-1 text-sm text-cafe-claro">
           Aparecem na vitrine nesta ordem. Uma categoria desligada some da vitrine, mas os produtos continuam cadastrados.
         </p>
