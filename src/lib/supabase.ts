@@ -5,8 +5,12 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const chaveSecreta = process.env.SUPABASE_SECRET_KEY;
 
-/** true quando o Supabase ainda não foi configurado no .env.local: o site usa produtos de demonstração. */
-export const modoDemo = !url || !chavePublica;
+/**
+ * true quando o Supabase ainda não foi configurado no .env.local: o site usa produtos de demonstração.
+ * Só vale no computador (npm run dev). No site publicado, faltar a configuração é erro: assim um
+ * pedido de cliente nunca é "aceito" sem ser gravado.
+ */
+export const modoDemo = (!url || !chavePublica) && process.env.NODE_ENV !== "production";
 
 const opcoes = { auth: { persistSession: false, autoRefreshToken: false } };
 

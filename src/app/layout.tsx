@@ -31,7 +31,8 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const unidades = await getUnidades();
+  // Se o banco falhar, o cabeçalho ainda aparece e a página mostra o aviso de erro (error.tsx).
+  const unidades = await getUnidades().catch(() => []);
   return (
     <html lang="pt-BR" className={`${titulo.variable} ${corpo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans">
