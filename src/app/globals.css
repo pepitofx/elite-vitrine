@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Paleta Elite: preto, marrom café escuro e off-white */
+@theme {
+  --color-preto: #141110;
+  --color-cafe: #342b2b;
+  --color-cafe-claro: #6f6461;
+  --color-areia: #cbc1ba;
+  --color-linha: #e5ded8;
+  --color-creme: #efeae5;
+  --color-off: #f9f7f4;
+  --font-sans: var(--font-corpo), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-titulo), Georgia, serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-off);
+  color: var(--color-preto);
+}
+
+/* Rolagem horizontal sem barra visível (carrosséis no celular) */
+.sem-barra {
+  scrollbar-width: none;
+}
+.sem-barra::-webkit-scrollbar {
+  display: none;
+}

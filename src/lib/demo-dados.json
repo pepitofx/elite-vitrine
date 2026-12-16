@@ -1,0 +1,81 @@
+{
+  "categorias": [
+    { "nome": "Sandálias", "slug": "sandalias", "ordem": 1 },
+    { "nome": "Rasteiras", "slug": "rasteiras", "ordem": 2 },
+    { "nome": "Tênis", "slug": "tenis", "ordem": 3 },
+    { "nome": "Mocassins", "slug": "mocassins", "ordem": 4 },
+    { "nome": "Sapatos Sociais", "slug": "sapatos-sociais", "ordem": 5 },
+    { "nome": "Botas", "slug": "botas", "ordem": 6 },
+    { "nome": "Bolsas", "slug": "bolsas", "ordem": 7 }
+  ],
+  "produtos": [
+    {
+      "nome": "Sandália Salto Bloco Verona", "slug": "sandalia-salto-bloco-verona", "categoria": "sandalias",
+      "genero": "feminino", "preco": 18990, "preco_antigo": 22990, "lancamento": true, "destaque": true,
+      "tipo_salto": "medio", "ocasioes": ["trabalho", "festa"], "forma": "salto",
+      "descricao": "Salto bloco de 6 cm, confortável para o dia todo. Tiras finas em couro e palmilha macia.",
+      "cores": [
+        { "nome": "Preto", "hex": "#1A1A1A", "tamanhos": ["34","35","36","37","38","39"] },
+        { "nome": "Nude", "hex": "#D9B99B", "tamanhos": ["33","34","35","36","37","38"] }
+      ]
+    },
+    {
+      "nome": "Rasteira Trança Capri", "slug": "rasteira-tranca-capri", "categoria": "rasteiras",
+      "genero": "feminino", "preco": 8990, "preco_antigo": null, "lancamento": true, "destaque": false,
+      "tipo_salto": "sem_salto", "ocasioes": ["dia_a_dia"], "forma": "rasteira",
+      "descricao": null,
+      "cores": [
+        { "nome": "Caramelo", "hex": "#A0673A", "tamanhos": ["34","35","36","37","38","39"] },
+        { "nome": "Branco", "hex": "#F4F1EC", "tamanhos": ["35","36","37","38"] }
+      ]
+    },
+    {
+      "nome": "Mocassim Couro Firenze", "slug": "mocassim-couro-firenze", "categoria": "mocassins",
+      "genero": "masculino", "preco": 29990, "preco_antigo": null, "lancamento": false, "destaque": true,
+      "tipo_salto": null, "ocasioes": ["trabalho", "dia_a_dia"], "forma": "mocassim",
+      "descricao": "Couro legítimo com costura aparente e solado flexível.",
+      "cores": [
+        { "nome": "Café", "hex": "#3B2A20", "tamanhos": ["38","39","40","41","42","43","44"] },
+        { "nome": "Preto", "hex": "#1A1A1A", "tamanhos": ["39","40","41","42"] }
+      ]
+    },
+    {
+      "nome": "Tênis Casual Urban", "slug": "tenis-casual-urban", "categoria": "tenis",
+      "genero": "unissex", "preco": 24990, "preco_antigo": null, "lancamento": true, "destaque": false,
+      "tipo_salto": null, "ocasioes": ["dia_a_dia", "esporte"], "forma": "tenis",
+      "descricao": "Cabedal em couro sintético, sola de borracha e palmilha anatômica.",
+      "cores": [
+        { "nome": "Branco", "hex": "#F4F1EC", "tamanhos": ["34","35","36","37","38","39","40","41","42","43"] },
+        { "nome": "Preto", "hex": "#1A1A1A", "tamanhos": ["36","37","38","39","40","41","42","43","44"] }
+      ]
+    },
+    {
+      "nome": "Bolsa Tiracolo Milano", "slug": "bolsa-tiracolo-milano", "categoria": "bolsas",
+      "genero": "feminino", "preco": 21990, "preco_antigo": 25990, "lancamento": false, "destaque": true,
+      "tipo_salto": null, "ocasioes": ["dia_a_dia", "trabalho"], "forma": "bolsa",
+      "descricao": "Alça regulável, fecho magnético e bolso interno com zíper.",
+      "cores": [
+        { "nome": "Preto", "hex": "#1A1A1A", "tamanhos": ["Único"] },
+        { "nome": "Caramelo", "hex": "#A0673A", "tamanhos": ["Único"] }
+      ]
+    },
+    {
+      "nome": "Bota Cano Curto Siena", "slug": "bota-cano-curto-siena", "categoria": "botas",
+      "genero": "feminino", "preco": 34990, "preco_antigo": null, "lancamento": false, "destaque": false,
+      "tipo_salto": "baixo", "ocasioes": ["dia_a_dia", "trabalho"], "forma": "bota",
+      "descricao": null,
+      "cores": [
+        { "nome": "Café", "hex": "#3B2A20", "tamanhos": ["34","35","36","37","38","39"] }
+      ]
+    },
+    {
+      "nome": "Sapato Social Oxford Lisboa", "slug": "sapato-social-oxford-lisboa", "categoria": "sapatos-sociais",
+      "genero": "masculino", "preco": 32990, "preco_antigo": null, "lancamento": false, "destaque": false,
+      "tipo_salto": null, "ocasioes": ["trabalho", "festa"], "forma": "mocassim",
+      "descricao": "Oxford clássico em couro, ideal para eventos e trabalho.",
+      "cores": [
+        { "nome": "Preto", "hex": "#1A1A1A", "tamanhos": ["38","39","40","41","42","43","44","45"] }
+      ]
+    }
+  ]
+}
