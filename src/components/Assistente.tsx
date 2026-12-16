@@ -91,7 +91,7 @@ export function Assistente({
   useEffect(() => {
     if (!aberto) return;
     sessionStorage.setItem(CHAVE_BALAO, "1");
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     setBalao(false);
   }, [aberto]);
 
