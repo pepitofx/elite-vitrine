@@ -96,8 +96,11 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [escolhendoCor, setEscolhendoCor] = useState(false);
   const [corLivre, setCorLivre] = useState("");
   const [preparandoFotos, setPreparandoFotos] = useState(false);
-  // Foto aberta em "Ajustar enquadramento" (opcional: as fotos já entram no padrão sozinhas)
-  const [enquadrando, setEnquadrando] = useState<{ cor: string; foto: Foto } | null>(null);
+  // Enquadramento rápido: fotos cortadas ao subir entram numa fila e o editor abre sozinho;
+  // o botão da miniatura reabre a qualquer momento. Cancelar mantém o enquadramento automático.
+  const [fila, setFila] = useState<{ cor: string; foto: Foto }[]>([]);
+  const enquadrando = fila[0] ?? null;
+  const setEnquadrando = (item: { cor: string; foto: Foto } | null) => setFila(item ? [item] : (q) => q.slice(1));
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -122,22 +125,26 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     if (arquivos.length > vagas) setErro(`Cada cor aceita no máximo ${MAX_FOTOS} fotos.`);
     setPreparandoFotos(true);
     const novas: Foto[] = [];
+    const paraAjustar: Foto[] = [];
     for (const arq of lista) {
       try {
-        // Padrão automático da vitrine: quadrado 1200 x 1200 (WebP), sem cortar, sobra na cor do fundo da foto
+        // Padrão automático da vitrine: 4:5, 1080 x 1350 (WebP)
         const original = await comprimirFoto(arq);
-        const pronta = await padronizarFoto(original);
-        novas.push({
+        const { foto: pronta, precisaAjuste } = await padronizarFoto(original);
+        const foto: Foto = {
           id: crypto.randomUUID(),
           arquivo: pronta,
           preview: URL.createObjectURL(pronta),
           original: URL.createObjectURL(original),
-        });
+        };
+        novas.push(foto);
+        if (precisaAjuste) paraAjustar.push(foto);
       } catch {
         setErro("Uma das fotos não pôde ser lida. Tente outra.");
       }
     }
     mudarFotos(chave, (f) => [...f, ...novas].slice(0, MAX_FOTOS));
+    setFila((q) => [...q, ...paraAjustar.map((foto) => ({ cor: chave, foto }))]);
     setPreparandoFotos(false);
   }
 
@@ -393,7 +400,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
               </p>
               <div className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {c.fotos.map((f, i) => (
-                  <div key={f.id} className="relative aspect-square overflow-hidden rounded-xl border border-linha bg-white">
+                  <div key={f.id} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-linha bg-white">
                     <img src={f.preview} alt={`Foto ${i + 1} de ${c.nome}`} className="size-full object-cover" />
                     {i === 0 && (
                       <span className="absolute left-1 top-1 rounded-full bg-cafe px-2 py-0.5 text-[0.6rem] font-medium uppercase text-off">
@@ -418,7 +425,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                   </div>
                 ))}
                 {c.fotos.length < MAX_FOTOS && (
-                  <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-areia text-center text-sm text-cafe">
+                  <label className="flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-areia text-center text-sm text-cafe">
                     <span className="text-3xl font-light leading-none">+</span>
                     {preparandoFotos ? "Preparando..." : "Foto"}
                     <input

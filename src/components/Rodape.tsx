@@ -13,7 +13,6 @@ export function Rodape({ unidades }: { unidades: Unidade[] }) {
           <p className="mt-4 max-w-xs text-sm text-cafe-claro">
             Escolha seu modelo, verifique a disponibilidade e finalize com a nossa equipe pelo WhatsApp.
           </p>
-          <p className="mt-2 text-sm text-cafe-claro">Parcelamos em até 5x sem juros (parcela mínima de R$ 50,00).</p>
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2">

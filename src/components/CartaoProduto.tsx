@@ -9,7 +9,7 @@ export function CartaoProduto({ produto: p, prioridade = false }: { produto: Pro
   const desconto = promo ? Math.round((1 - p.preco_centavos / p.preco_antigo_centavos!) * 100) : 0;
   return (
     <Link href={`/produto/${p.slug}`} className="group block">
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-white ring-1 ring-cafe/10 transition duration-500 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_40px_-22px_rgba(51,43,41,0.55)]">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-white ring-1 ring-cafe/10 transition duration-500 group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_40px_-22px_rgba(51,43,41,0.55)]">
         <img
           src={urlImagem(foto)}
           alt={p.nome}

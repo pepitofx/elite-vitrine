@@ -18,6 +18,11 @@ const AJUDA = "Quero ajuda com minha escolha";
 const FALE = "Fale com a Elite";
 const INICIO = "Voltar ao início";
 const MEDIDAS = "Tabela de medidas";
+const CHEGAR = "Como chegar";
+
+/** Rota até a loja no Google Maps (abre o app no celular). */
+const rotaMaps = (endereco: string) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(endereco.replace(", CEP", ","))}`;
 const CHAVE_BALAO = "elite-balao-fechado";
 const CHAVE_CONVERSA = "elite-conversa";
 
@@ -37,13 +42,14 @@ type Fala = {
   selecao?: { url: string; total: number; titulo: string; slugs: string[] }; // link /selecao com todos
   contato?: boolean; // mostra os WhatsApps das lojas
   medidas?: { genero: GeneroTabela; destaque: string | null }; // tabela de medidas visual
+  enderecos?: boolean; // cartão "Como chegar" com as duas lojas
   erro?: boolean;
 };
 
 const BOAS_VINDAS: Fala = {
   papel: "elite",
   texto: "Olá! Eu sou a Elite Ajuda, assistente da Elite Calçados & Bolsas. Como posso te ajudar?",
-  opcoes: [AJUDA, FALE, MEDIDAS],
+  opcoes: [AJUDA, FALE, MEDIDAS, CHEGAR],
 };
 
 export function Assistente({
@@ -138,6 +144,22 @@ export function Assistente({
       return;
     }
 
+    if (limpa === CHEGAR) {
+      const comEndereco = unidades.some((u) => u.endereco);
+      setFalas([
+        ...historico,
+        {
+          papel: "elite",
+          texto: comEndereco
+            ? "Vai ser um prazer te receber! Nossas duas lojas ficam no Centro de Sertãozinho:"
+            : "Nossos endereços estão sendo atualizados. Fale com a gente pelo WhatsApp!",
+          enderecos: comEndereco,
+          opcoes: [AJUDA, FALE, INICIO],
+        },
+      ]);
+      return;
+    }
+
     if (limpa === MEDIDAS) {
       // abre na aba do gênero do produto que o cliente está vendo, se der para saber
       const genero = (document.querySelector("[data-genero]") as HTMLElement | null)?.dataset.genero;
@@ -169,7 +191,7 @@ export function Assistente({
       });
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(json.erro ?? "Não consegui responder agora.");
-      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos, selecao: json.selecao, medidas: json.medidas }]);
+      setFalas((fs) => [...fs, { papel: "elite", texto: json.mensagem, opcoes: json.opcoes, produtos: json.produtos, selecao: json.selecao, medidas: json.medidas, enderecos: json.enderecos }]);
     } catch (e) {
       setFalas((fs) => [
         ...fs,
@@ -291,6 +313,30 @@ export function Assistente({
                   </div>
                 )}
 
+                {f.enderecos && (
+                  <div className="mt-2 space-y-2">
+                    {unidades
+                      .filter((u) => u.endereco)
+                      .map((u) => (
+                        <div key={u.id} className="rounded-2xl border border-linha bg-white p-3">
+                          <p className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-preto">{u.nome}</p>
+                          <p className="mt-1 flex items-start gap-1.5 text-[0.8rem] leading-snug text-cafe-claro">
+                            <IconeLocal className="mt-0.5 size-4 shrink-0" />
+                            {u.endereco}
+                          </p>
+                          <a
+                            href={rotaMaps(u.endereco!)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2.5 flex items-center justify-center gap-2 rounded-full bg-cafe py-2.5 text-xs font-medium uppercase tracking-[0.14em] text-off hover:bg-preto"
+                          >
+                            Abrir no Google Maps
+                          </a>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
                 {f.medidas && (
                   <div className="mt-2 rounded-2xl border border-linha bg-off p-3">
                     <TabelaMedidas genero={f.medidas.genero} destaque={f.medidas.destaque} compacta />
@@ -306,7 +352,7 @@ export function Assistente({
                         onClick={() => setAberto(false)}
                         className="group block overflow-hidden rounded-2xl border border-linha bg-white"
                       >
-                        <div className="aspect-square overflow-hidden bg-white">
+                        <div className="aspect-[4/5] overflow-hidden bg-white">
                           <img src={urlImagem(p.foto)} alt={p.nome} className="size-full object-cover" loading="lazy" />
                         </div>
                         <div className="p-1.5">

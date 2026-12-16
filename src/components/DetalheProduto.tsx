@@ -51,7 +51,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
               const el = e.currentTarget;
               setFotoAtual(Math.round(el.scrollLeft / el.clientWidth));
             }}
-            className="sem-barra flex aspect-square snap-x snap-mandatory overflow-x-auto bg-white md:rounded-3xl"
+            className="sem-barra flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto bg-white md:rounded-3xl"
           >
             {imagens.map((img, i) => (
               <img
@@ -82,7 +82,7 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
                 type="button"
                 onClick={() => irParaFoto(i)}
                 aria-label={`Ver foto ${i + 1}`}
-                className={`aspect-square w-16 overflow-hidden rounded-xl border-2 bg-white ${
+                className={`aspect-[4/5] w-14 overflow-hidden rounded-xl border-2 bg-white ${
                   i === fotoAtual ? "border-cafe" : "border-transparent opacity-70"
                 }`}
               >

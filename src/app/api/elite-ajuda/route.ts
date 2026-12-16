@@ -64,8 +64,9 @@ const FORMATO = {
         required: ["mostrar", "genero", "pe_cm"],
         additionalProperties: false,
       },
+      como_chegar: { type: "boolean", description: "true quando o cliente pergunta onde ficam as lojas, endereço, localização ou como chegar." },
     },
-    required: ["mensagem", "opcoes", "selecao", "medidas"],
+    required: ["mensagem", "opcoes", "selecao", "medidas", "como_chegar"],
     additionalProperties: false,
   },
 };
@@ -90,6 +91,8 @@ Pagamento: parcelamos em até 5x sem juros, com parcela mínima de R$ 50,00 (pro
 Tamanhos: use SOMENTE esta tabela oficial (comprimento do pé):
 ${tabelaParaTexto()}
 Se o cliente informar quantos centímetros mede o pé, indique o número cuja medida cobre o pé; se ficar entre duas medidas, indique o número maior, para mais conforto. Sempre que houver dúvida de tamanho ou numeração, preencha "medidas" com mostrar=true (o chat exibe a tabela visual e o passo a passo de como medir o pé), a aba do gênero da conversa e pe_cm com a medida informada (0 se não informou). Nos outros casos, mostrar=false e pe_cm=0. Ofereça a resposta rápida "Tabela de medidas" quando fizer sentido.
+
+Endereços: quando perguntarem onde ficam as lojas, endereço, localização ou como chegar, responda com uma frase curta e marque como_chegar=true (o chat mostra um cartão com as duas lojas e o botão de rota no Google Maps); não repita os endereços inteiros na mensagem. Nos outros casos, como_chegar=false.
 
 Regras:
 - Nunca invente produtos, cores, tamanhos, preços ou promoções; use apenas o que existe no catálogo abaixo.
@@ -239,18 +242,20 @@ export async function POST(req: Request) {
       opcoes: string[];
       selecao: Criterios & { pronta: boolean; titulo: string };
       medidas: { mostrar: boolean; genero: GeneroTabela; pe_cm: number };
+      como_chegar: boolean;
     };
+    const enderecos = json.como_chegar === true;
     const opcoes = json.opcoes.filter((o) => o.trim()).slice(0, 6);
     // O tamanho destacado é calculado aqui, pela tabela oficial (a IA não decide sozinha)
     const genero: GeneroTabela = json.medidas?.genero === "masculino" ? "masculino" : "feminino";
     const medidas = json.medidas?.mostrar
       ? { genero, destaque: json.medidas.pe_cm > 0 ? sugerirTamanho(genero, json.medidas.pe_cm) : null }
       : undefined;
-    if (!json.selecao.pronta) return Response.json({ mensagem: json.mensagem, opcoes, produtos: [], medidas });
+    if (!json.selecao.pronta) return Response.json({ mensagem: json.mensagem, opcoes, produtos: [], medidas, enderecos });
 
     const r = buscarSelecao(produtos, json.selecao);
     const titulo = json.selecao.titulo.trim() || "Sua seleção Elite";
-    return Response.json({ ...comSelecao(json.mensagem, opcoes, r.produtos, r.exatos, titulo, chipsDosCriterios(json.selecao)), medidas });
+    return Response.json({ ...comSelecao(json.mensagem, opcoes, r.produtos, r.exatos, titulo, chipsDosCriterios(json.selecao)), medidas, enderecos });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError)
       return Response.json({ erro: "Muita gente usando agora. Tente de novo em instantes." }, { status: 429 });

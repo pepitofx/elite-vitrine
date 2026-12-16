@@ -1,12 +1,16 @@
 // ---------------------------------------------------------------------
-// Padrão das fotos da vitrine: quadrado 1:1, 1200 x 1200 px, em WebP.
+// Padrão das fotos da vitrine: retrato 4:5, 1080 x 1350 px, em WebP.
 // - Foto de estúdio com fundo liso (bordas de uma cor só): entra inteira e o
-//   fundo liso é estendido até completar o quadrado (não corta o calçado).
-// - Qualquer outra foto (no pé, ambiente, celular): preenche o quadrado
-//   inteiro, centralizada, sem nenhuma faixa. "Ajustar enquadramento" refina.
+//   fundo liso é estendido até completar o 4:5 (não corta o calçado).
+// - Qualquer outra foto (no pé, ambiente, celular): preenche o 4:5 inteiro,
+//   sem nenhuma faixa, com o foco um pouco abaixo do meio (o calçado costuma
+//   ficar na parte de baixo). Ao subir, o painel abre o enquadramento rápido.
 // ---------------------------------------------------------------------
 
-export const LADO_FOTO = 1200;
+export const FOTO_LARGURA = 1080;
+export const FOTO_ALTURA = 1350;
+/** Em fotos que são cortadas, o ponto da foto (de 0 a 1, de cima para baixo) que fica no centro do quadro. */
+export const FOCO_VERTICAL = 0.65;
 
 type Fonte = HTMLImageElement | ImageBitmap;
 const largura = (f: Fonte) => ("naturalWidth" in f ? f.naturalWidth : f.width);
@@ -90,25 +94,31 @@ export async function canvasParaFoto(canvas: HTMLCanvasElement, qualidade = 0.86
   return jpeg;
 }
 
-/** Deixa qualquer foto no padrão da vitrine: 1200 x 1200, sem faixas. */
-export async function padronizarFoto(arquivo: Blob): Promise<Blob> {
+/** Deixa qualquer foto no padrão 4:5 da vitrine. precisaAjuste = a foto foi cortada (vale confirmar o enquadramento). */
+export async function padronizarFoto(arquivo: Blob): Promise<{ foto: Blob; precisaAjuste: boolean }> {
   const bitmap = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
   try {
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = LADO_FOTO;
+    canvas.width = FOTO_LARGURA;
+    canvas.height = FOTO_ALTURA;
     const ctx = canvas.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
     const fundo = fundoLiso(bitmap);
+    const kx = FOTO_LARGURA / bitmap.width;
+    const ky = FOTO_ALTURA / bitmap.height;
     // Fundo liso: cabe inteira (contain) e o fundo se estende. Senão: preenche tudo (cover).
-    const k = fundo.liso
-      ? LADO_FOTO / Math.max(bitmap.width, bitmap.height)
-      : LADO_FOTO / Math.min(bitmap.width, bitmap.height);
+    const k = fundo.liso ? Math.min(kx, ky) : Math.max(kx, ky);
+    const w = bitmap.width * k;
+    const h = bitmap.height * k;
     ctx.fillStyle = fundo.cor;
-    ctx.fillRect(0, 0, LADO_FOTO, LADO_FOTO);
-    const w = Math.round(bitmap.width * k);
-    const h = Math.round(bitmap.height * k);
-    ctx.drawImage(bitmap, Math.round((LADO_FOTO - w) / 2), Math.round((LADO_FOTO - h) / 2), w, h);
-    return await canvasParaFoto(canvas);
+    ctx.fillRect(0, 0, FOTO_LARGURA, FOTO_ALTURA);
+    const x = (FOTO_LARGURA - w) / 2;
+    // foco abaixo do meio quando sobra altura para cortar
+    const y = h > FOTO_ALTURA ? Math.min(0, Math.max(FOTO_ALTURA - h, FOTO_ALTURA / 2 - FOCO_VERTICAL * h)) : (FOTO_ALTURA - h) / 2;
+    ctx.drawImage(bitmap, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    const proporcao = bitmap.width / bitmap.height;
+    const precisaAjuste = !fundo.liso && Math.abs(proporcao - FOTO_LARGURA / FOTO_ALTURA) > 0.02;
+    return { foto: await canvasParaFoto(canvas), precisaAjuste };
   } finally {
     bitmap.close();
   }

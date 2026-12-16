@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LADO_FOTO, canvasParaFoto, corDasBordas } from "@/lib/foto-quadrada";
+import { FOCO_VERTICAL, FOTO_ALTURA, FOTO_LARGURA, canvasParaFoto, corDasBordas } from "@/lib/foto-quadrada";
 
-const SAIDA = LADO_FOTO; // a foto ajustada sai no padrão da vitrine: 1200 x 1200
+const PROPORCAO = FOTO_ALTURA / FOTO_LARGURA; // 4:5 (retrato)
 
 /**
- * Recorte quadrado opcional: arraste a foto com o dedo e use o zoom.
- * No zoom mínimo a foto inteira cabe no quadro; a sobra é pintada com a cor das bordas da própria foto.
+ * Enquadramento rápido no padrão da vitrine (4:5, 1080 x 1350): arraste a foto e use o zoom.
+ * Abre preenchendo a moldura, com o foco um pouco abaixo do meio (onde costuma estar o calçado).
+ * No zoom mínimo a foto inteira cabe na moldura; a sobra ganha a cor do fundo da própria foto.
  */
 export function Enquadrar({
   src,
@@ -20,7 +21,9 @@ export function Enquadrar({
 }) {
   const quadro = useRef<HTMLDivElement>(null);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [lado, setLado] = useState(320);
+  const [lado, setLado] = useState(320); // largura da moldura na tela
+  const alto = lado * PROPORCAO;
+  const posicionado = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [erro, setErro] = useState<string | null>(null);
@@ -56,8 +59,9 @@ export function Enquadrar({
         if (cancelado) return;
         setImg(el);
         setFundo(corDasBordas(el));
-        // Começa preenchendo o quadro (como um recorte normal)
-        setZoom(Math.max(el.naturalWidth, el.naturalHeight) / Math.min(el.naturalWidth, el.naturalHeight));
+        // Começa preenchendo a moldura (cover)
+        const base = Math.min(1 / el.naturalWidth, PROPORCAO / el.naturalHeight);
+        setZoom(Math.max(1 / el.naturalWidth, PROPORCAO / el.naturalHeight) / base);
       } catch {
         if (!cancelado) setErro("Não foi possível abrir a foto para enquadrar.");
       }
@@ -75,13 +79,21 @@ export function Enquadrar({
     return () => window.removeEventListener("resize", medir);
   }, []);
 
-  const escala = img ? (lado / Math.max(img.naturalWidth, img.naturalHeight)) * zoom : 1;
+  const escala = img ? Math.min(lado / img.naturalWidth, alto / img.naturalHeight) * zoom : 1;
   const largura = img ? img.naturalWidth * escala : 0;
   const altura = img ? img.naturalHeight * escala : 0;
   const limitar = (p: { x: number; y: number }) => ({
     x: Math.max(-Math.abs(largura - lado) / 2, Math.min(Math.abs(largura - lado) / 2, p.x)),
-    y: Math.max(-Math.abs(altura - lado) / 2, Math.min(Math.abs(altura - lado) / 2, p.y)),
+    y: Math.max(-Math.abs(altura - alto) / 2, Math.min(Math.abs(altura - alto) / 2, p.y)),
   });
+
+  // Posição inicial: o ponto a 65% da altura da foto no centro da moldura
+  useEffect(() => {
+    if (!img || posicionado.current || altura <= alto) return;
+    posicionado.current = true;
+     
+    setPos({ x: 0, y: altura / 2 - FOCO_VERTICAL * altura });
+  }, [img, altura, alto]);
   const posAtual = limitar(pos);
   useEffect(() => {
     posAtualRef.current = posAtual;
@@ -90,15 +102,17 @@ export function Enquadrar({
   function concluir() {
     if (!img) return;
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = SAIDA;
+    canvas.width = FOTO_LARGURA;
+    canvas.height = FOTO_ALTURA;
     const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = fundo;
-    ctx.fillRect(0, 0, SAIDA, SAIDA);
-    const k = SAIDA / lado;
+    ctx.fillRect(0, 0, FOTO_LARGURA, FOTO_ALTURA);
+    const k = FOTO_LARGURA / lado;
     ctx.drawImage(
       img,
       (lado / 2 + posAtual.x - largura / 2) * k,
-      (lado / 2 + posAtual.y - altura / 2) * k,
+      (alto / 2 + posAtual.y - altura / 2) * k,
       largura * k,
       altura * k,
     );
@@ -118,14 +132,14 @@ export function Enquadrar({
           disabled={!img}
           className="rounded-full bg-off px-4 py-2 text-sm font-medium text-cafe disabled:opacity-50"
         >
-          Usar
+          Usar foto
         </button>
       </div>
 
       <div className="flex flex-1 items-center justify-center p-4">
         <div
           ref={quadro}
-          className="relative aspect-square w-full max-w-[28rem] touch-none overflow-hidden rounded-lg"
+          className="relative aspect-[4/5] w-full max-w-[min(26rem,calc((100dvh-15rem)*0.8))] touch-none overflow-hidden rounded-lg"
           style={{ background: fundo }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -174,7 +188,7 @@ export function Enquadrar({
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[28rem] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto w-full max-w-[26rem] px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {erro && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{erro}</p>}
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setZoom((z) => Math.max(1, z / 1.2))} className="size-10 rounded-full border border-off/40 text-xl" aria-label="Diminuir zoom">
@@ -195,7 +209,7 @@ export function Enquadrar({
           </button>
         </div>
         <p className="mt-3 text-center text-xs text-off/70">
-          Arraste e use o zoom para centralizar. Diminuindo o zoom, a foto inteira aparece e a sobra ganha a cor do fundo da própria foto.
+          Arraste para posicionar o calçado e use o zoom. Diminuindo o zoom, a foto inteira aparece e a sobra ganha a cor do fundo. Cancelar mantém o ajuste automático.
         </p>
       </div>
     </div>
