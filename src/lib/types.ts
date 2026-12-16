@@ -34,6 +34,7 @@ export interface Produto {
   categoria: Categoria | null;
   lancamento: boolean;
   destaque: boolean;
+  ativo: boolean;
   tipo_salto: TipoSalto | null;
   ocasioes: string[];
   criado_em: string;

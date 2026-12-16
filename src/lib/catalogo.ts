@@ -11,20 +11,20 @@ import type { Categoria, Filtros, Genero, Produto, TipoSalto, Unidade } from "./
 // simples, rápido e permite busca sem acento ("sandalia" acha "Sandália").
 // ---------------------------------------------------------------------
 
-const SELECT_PRODUTO = `
+export const SELECT_PRODUTO = `
   id, nome, slug, descricao, preco_centavos, preco_antigo_centavos, genero,
-  lancamento, destaque, tipo_salto, ocasioes, criado_em,
+  lancamento, destaque, ativo, tipo_salto, ocasioes, criado_em,
   categoria:categorias ( id, nome, slug, ordem ),
   imagens:produto_imagens ( id, caminho, ordem ),
   cores:produto_cores ( id, nome, cor_hex, imagem_id, ordem, tamanhos:cor_tamanhos ( tamanho ) )
 `;
 
-type LinhaProduto = Omit<Produto, "cores" | "categoria"> & {
+export type LinhaProduto = Omit<Produto, "cores" | "categoria"> & {
   categoria: Categoria | Categoria[] | null;
   cores: (Omit<Produto["cores"][number], "tamanhos"> & { tamanhos: { tamanho: string }[] })[];
 };
 
-function montarProduto(l: LinhaProduto): Produto {
+export function montarProduto(l: LinhaProduto): Produto {
   const categoria = Array.isArray(l.categoria) ? (l.categoria[0] ?? null) : l.categoria;
   return {
     ...l,
@@ -55,6 +55,7 @@ function catalogoDemo(): { produtos: Produto[]; categorias: Categoria[]; unidade
       categoria: categorias.find((c) => c.slug === p.categoria) ?? null,
       lancamento: p.lancamento,
       destaque: p.destaque,
+      ativo: true,
       tipo_salto: p.tipo_salto as TipoSalto | null,
       ocasioes: p.ocasioes,
       criado_em: new Date(agora - i * 86_400_000).toISOString(),

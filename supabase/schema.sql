@@ -236,3 +236,8 @@ grant select, insert, update, delete on
 grant all on
   categorias, produtos, produto_imagens, produto_cores, cor_tamanhos, solicitacoes, unidades
   to service_role;
+
+-- Fase 2: leitura das fotos pela equipe (necessária para trocar/apagar fotos)
+drop policy if exists "equipe le fotos" on storage.objects;
+create policy "equipe le fotos" on storage.objects
+  for select to authenticated using (bucket_id = 'produtos');
