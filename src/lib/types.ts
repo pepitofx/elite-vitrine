@@ -1,12 +1,31 @@
 export type Genero = "feminino" | "masculino" | "unissex";
 export type TipoSalto = "alto" | "medio" | "baixo" | "sem_salto";
 
+export type Publico = "feminino" | "masculino" | "ambos";
+
 export interface Categoria {
   id: string;
   nome: string;
   slug: string;
   ordem: number;
+  /** Lado da barra de categorias onde aparece (FEMININO, MASCULINO ou os dois). */
+  publico?: Publico;
 }
+
+export type SecaoHome = "lancamentos" | "promocoes" | "consultoria";
+
+export interface VitrineConfig {
+  secoes: { id: SecaoHome; visivel: boolean }[];
+  banner_caminho: string | null;
+  banner_largura: number | null;
+  banner_altura: number | null;
+}
+
+export const SECOES_HOME: { id: SecaoHome; rotulo: string }[] = [
+  { id: "lancamentos", rotulo: "Lançamentos" },
+  { id: "consultoria", rotulo: "Consultoria Elite (chamada da assistente)" },
+  { id: "promocoes", rotulo: "Promoções" },
+];
 
 export interface Imagem {
   id: string;

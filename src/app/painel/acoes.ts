@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirLogin, supabaseSessao } from "@/lib/supabase-auth";
 import { apenasDigitos, normalizar } from "@/lib/format";
-import { TAMANHOS } from "@/lib/types";
+import { SECOES_HOME, TAMANHOS } from "@/lib/types";
 
 // Todas as ações usam a sessão de quem está logado: as regras do banco (RLS)
 // só deixam a equipe autenticada alterar dados.
@@ -228,6 +228,54 @@ export async function moverCategoria(id: string, direcao: -1 | 1): Promise<Resul
   if (i < 0 || j < 0 || j >= lista.length) return { ok: true };
   [lista[i], lista[j]] = [lista[j], lista[i]];
   for (const [ordem, c] of lista.entries()) await db.from("categorias").update({ ordem: ordem + 1 }).eq("id", c.id);
+  refresh();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- aparência da vitrine
+
+const PRECISA_SQL = "Rode antes o arquivo supabase/migration_aparencia.sql no Supabase (SQL Editor).";
+
+export async function salvarPublicoCategoria(id: string, publico: string): Promise<Resultado> {
+  if (!["feminino", "masculino", "ambos"].includes(publico)) return { ok: false, erro: "Opção inválida." };
+  const { db } = await exigirLogin();
+  const { error } = await db.from("categorias").update({ publico }).eq("id", id);
+  if (error) return { ok: false, erro: error.message.includes("publico") ? PRECISA_SQL : "Não foi possível salvar." };
+  refresh();
+  return { ok: true };
+}
+
+export async function salvarSecoes(secoes: { id: string; visivel: boolean }[]): Promise<Resultado> {
+  const validas = new Set(SECOES_HOME.map((s) => s.id as string));
+  const limpas = secoes.filter((s) => validas.has(s.id)).map((s) => ({ id: s.id, visivel: !!s.visivel }));
+  if (limpas.length !== validas.size || new Set(limpas.map((s) => s.id)).size !== validas.size)
+    return { ok: false, erro: "Lista de seções inválida." };
+  const { db } = await exigirLogin();
+  const { error } = await db
+    .from("vitrine_config")
+    .upsert({ id: 1, secoes: limpas, atualizado_em: new Date().toISOString() });
+  if (error) return { ok: false, erro: PRECISA_SQL };
+  refresh();
+  return { ok: true };
+}
+
+/** Grava o banner novo (já enviado ao Storage) ou volta ao padrão (caminho = null). Apaga o anterior. */
+export async function salvarBanner(banner: { caminho: string; largura: number; altura: number } | null): Promise<Resultado> {
+  if (banner && (!/^vitrine\/banner-[\w-]+\.(webp|jpg)$/.test(banner.caminho) || banner.largura < 300 || banner.altura < 200))
+    return { ok: false, erro: "Banner inválido." };
+  const { db } = await exigirLogin();
+  const { data: atual, error: erroLeitura } = await db.from("vitrine_config").select("banner_caminho").eq("id", 1).maybeSingle();
+  if (erroLeitura) return { ok: false, erro: PRECISA_SQL };
+  const { error } = await db.from("vitrine_config").upsert({
+    id: 1,
+    banner_caminho: banner?.caminho ?? null,
+    banner_largura: banner?.largura ?? null,
+    banner_altura: banner?.altura ?? null,
+    atualizado_em: new Date().toISOString(),
+  });
+  if (error) return { ok: false, erro: "Não foi possível salvar o banner." };
+  if (atual?.banner_caminho && atual.banner_caminho !== banner?.caminho)
+    await db.storage.from("produtos").remove([atual.banner_caminho]);
   refresh();
   return { ok: true };
 }

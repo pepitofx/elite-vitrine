@@ -1,49 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LADO_FOTO, canvasParaFoto, corDasBordas } from "@/lib/foto-quadrada";
 
-const SAIDA = 1600; // a foto enquadrada sai quadrada, 1600 x 1600
-
-/**
- * Cor predominante nas bordas da foto (fundo branco, bege, colorido...).
- * Usada para preencher as sobras quando a foto inteira não cobre o quadrado.
- */
-function corDasBordas(img: HTMLImageElement): string {
-  const lado = 64;
-  const k = lado / Math.max(img.naturalWidth, img.naturalHeight);
-  const w = Math.max(1, Math.round(img.naturalWidth * k));
-  const h = Math.max(1, Math.round(img.naturalHeight * k));
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(img, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  const grupos = new Map<string, { n: number; r: number; g: number; b: number }>();
-  const somar = (x: number, y: number) => {
-    const i = (y * w + x) * 4;
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    const chave = `${r >> 4},${g >> 4},${b >> 4}`; // agrupa tons parecidos
-    const grupo = grupos.get(chave) ?? { n: 0, r: 0, g: 0, b: 0 };
-    grupo.n++;
-    grupo.r += r;
-    grupo.g += g;
-    grupo.b += b;
-    grupos.set(chave, grupo);
-  };
-  for (let x = 0; x < w; x++) {
-    somar(x, 0);
-    somar(x, h - 1);
-  }
-  for (let y = 1; y < h - 1; y++) {
-    somar(0, y);
-    somar(w - 1, y);
-  }
-  const maior = [...grupos.values()].sort((a, b) => b.n - a.n)[0];
-  if (!maior) return "#ffffff";
-  const hex = (v: number) => Math.round(v / maior.n).toString(16).padStart(2, "0");
-  return `#${hex(maior.r)}${hex(maior.g)}${hex(maior.b)}`;
-}
+const SAIDA = LADO_FOTO; // a foto ajustada sai no padrão da vitrine: 1200 x 1200
 
 /**
  * Recorte quadrado opcional: arraste a foto com o dedo e use o zoom.
@@ -142,16 +102,16 @@ export function Enquadrar({
       largura * k,
       altura * k,
     );
-    canvas.toBlob((b) => (b ? aoConcluir(b) : setErro("Não foi possível gerar a foto.")), "image/jpeg", 0.85);
+    canvasParaFoto(canvas).then(aoConcluir, () => setErro("Não foi possível gerar a foto."));
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-preto text-off" role="dialog" aria-label="Enquadrar foto">
+    <div className="fixed inset-0 z-50 flex flex-col bg-preto text-off" role="dialog" aria-label="Ajustar recorte">
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" onClick={aoCancelar} className="rounded-full px-3 py-2 text-sm">
-          Manter original
+          Cancelar
         </button>
-        <p className="text-sm font-medium">Enquadrar foto</p>
+        <p className="text-sm font-medium">Ajustar recorte</p>
         <button
           type="button"
           onClick={concluir}

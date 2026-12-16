@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { Categoria, Unidade } from "@/lib/types";
-import { moverCategoria, salvarCategoria, salvarUnidade } from "@/app/painel/acoes";
+import { moverCategoria, salvarCategoria, salvarPublicoCategoria, salvarUnidade } from "@/app/painel/acoes";
 import { mascararTelefone } from "@/lib/format";
 
 export function FormUnidade({ unidade: u }: { unidade: Unidade }) {
@@ -74,6 +74,7 @@ export function ListaCategorias({ categorias }: { categorias: (Categoria & { ati
             ultima={i === categorias.length - 1}
             aoSalvar={(nome, ativo) => rodar(() => salvarCategoria(c.id, nome, ativo))}
             aoMover={(d) => rodar(() => moverCategoria(c.id, d))}
+            aoPublico={(p) => rodar(() => salvarPublicoCategoria(c.id, p))}
           />
         ))}
       </ul>
@@ -102,16 +103,18 @@ function LinhaCategoria({
   ultima,
   aoSalvar,
   aoMover,
+  aoPublico,
 }: {
   categoria: Categoria & { ativo: boolean };
   primeira: boolean;
   ultima: boolean;
   aoSalvar: (nome: string, ativo: boolean) => void;
   aoMover: (d: -1 | 1) => void;
+  aoPublico: (p: string) => void;
 }) {
   const [nome, setNome] = useState(c.nome);
   return (
-    <li className="flex items-center gap-2 p-2">
+    <li className="flex flex-wrap items-center gap-2 p-2">
       <div className="flex flex-col">
         <button type="button" disabled={primeira} onClick={() => aoMover(-1)} aria-label="Subir" className="px-2 text-cafe-claro disabled:opacity-20">
           ▲
@@ -136,6 +139,28 @@ function LinhaCategoria({
       >
         {c.ativo ? "Visível" : "Oculta"}
       </button>
+      <div className="flex w-full gap-1 pl-9" role="radiogroup" aria-label={`Onde ${c.nome} aparece`}>
+        {(
+          [
+            ["feminino", "Feminino"],
+            ["masculino", "Masculino"],
+            ["ambos", "Ambos"],
+          ] as const
+        ).map(([valor, rotulo]) => (
+          <button
+            key={valor}
+            type="button"
+            role="radio"
+            aria-checked={(c.publico ?? "ambos") === valor}
+            onClick={() => aoPublico(valor)}
+            className={`rounded-full border px-3 py-1 text-xs ${
+              (c.publico ?? "ambos") === valor ? "border-cafe bg-cafe text-off" : "border-linha text-cafe-claro"
+            }`}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
     </li>
   );
 }

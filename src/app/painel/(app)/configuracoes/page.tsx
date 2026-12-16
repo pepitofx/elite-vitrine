@@ -23,7 +23,7 @@ export default async function Configuracoes() {
       <section>
         <h2 className="font-serif font-semibold text-2xl">Categorias</h2>
         <p className="mt-1 text-sm text-cafe-claro">
-          Aparecem na vitrine nesta ordem. Uma categoria desligada some da vitrine, mas os produtos continuam cadastrados.
+          Aparecem na vitrine nesta ordem. Escolha se cada uma aparece do lado FEMININO, MASCULINO ou nos dois. Uma categoria oculta some da vitrine, mas os produtos continuam cadastrados.
         </p>
         <ListaCategorias categorias={categorias} />
       </section>

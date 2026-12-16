@@ -10,10 +10,17 @@ import { formatarPreco, ordenarTamanhos } from "@/lib/format";
 import { urlImagem } from "@/lib/imagem";
 import { supabaseNavegador } from "@/lib/supabase-navegador";
 import { comprimirFoto } from "@/lib/comprimir-foto";
+import { extensaoFoto, padronizarFoto } from "@/lib/foto-quadrada";
 import { IconeFechar, IconeRecorte, IconeVoltar } from "@/components/Icones";
 import { Enquadrar } from "./Enquadrar";
 
 const MAX_FOTOS = 5;
+
+/** Libera da memória as prévias de uma foto nova. */
+function liberarFoto(f: Foto) {
+  if (f.arquivo) URL.revokeObjectURL(f.preview);
+  if (f.original) URL.revokeObjectURL(f.original);
+}
 
 const PALETA: { nome: string; hex: string | null }[] = [
   { nome: "Preto", hex: "#1A1A1A" },
@@ -52,7 +59,8 @@ const OCASIOES = [
 
 const NUMEROS = TAMANHOS.filter((t) => t !== "Único");
 
-type Foto = { id: string; caminho?: string; arquivo?: Blob; preview: string };
+/** original = foto do jeito que veio (reduzida), usada em "Ajustar recorte" */
+type Foto = { id: string; caminho?: string; arquivo?: Blob; preview: string; original?: string };
 /** chave = id da cor no banco (cores novas já nascem com um id) */
 type CorForm = { chave: string; nome: string; cor_hex: string | null; tamanhos: string[]; fotos: Foto[] };
 
@@ -88,9 +96,8 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [escolhendoCor, setEscolhendoCor] = useState(false);
   const [corLivre, setCorLivre] = useState("");
   const [preparandoFotos, setPreparandoFotos] = useState(false);
-  // Fila de fotos para enquadrar: fotos que não são quadradas abrem o editor sozinhas ao subir
-  const [fila, setFila] = useState<{ cor: string; foto: Foto }[]>([]);
-  const enquadrando = fila[0] ?? null;
+  // Foto aberta em "Ajustar recorte" (opcional: as fotos já entram no padrão sozinhas)
+  const [enquadrando, setEnquadrando] = useState<{ cor: string; foto: Foto } | null>(null);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -100,7 +107,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     coresRef.current = cores;
   }, [cores]);
   useEffect(
-    () => () => coresRef.current.forEach((c) => c.fotos.forEach((f) => f.arquivo && URL.revokeObjectURL(f.preview))),
+    () => () => coresRef.current.forEach((c) => c.fotos.forEach(liberarFoto)),
     [],
   );
 
@@ -115,21 +122,22 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     if (arquivos.length > vagas) setErro(`Cada cor aceita no máximo ${MAX_FOTOS} fotos.`);
     setPreparandoFotos(true);
     const novas: Foto[] = [];
-    const paraEnquadrar: Foto[] = [];
     for (const arq of lista) {
       try {
-        const blob = await comprimirFoto(arq);
-        const foto: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) };
-        novas.push(foto);
-        const bm = await createImageBitmap(blob);
-        if (Math.abs(bm.width - bm.height) > 0.02 * Math.max(bm.width, bm.height)) paraEnquadrar.push(foto);
-        bm.close();
+        // Padrão automático da vitrine: quadrado 1200 x 1200 (WebP), sem cortar, sobra na cor do fundo da foto
+        const original = await comprimirFoto(arq);
+        const pronta = await padronizarFoto(original);
+        novas.push({
+          id: crypto.randomUUID(),
+          arquivo: pronta,
+          preview: URL.createObjectURL(pronta),
+          original: URL.createObjectURL(original),
+        });
       } catch {
         setErro("Uma das fotos não pôde ser lida. Tente outra.");
       }
     }
     mudarFotos(chave, (f) => [...f, ...novas].slice(0, MAX_FOTOS));
-    setFila((q) => [...q, ...paraEnquadrar.map((foto) => ({ cor: chave, foto }))]);
     setPreparandoFotos(false);
   }
 
@@ -143,7 +151,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   }
 
   function removerFoto(chave: string, foto: Foto) {
-    if (foto.arquivo) URL.revokeObjectURL(foto.preview);
+    liberarFoto(foto);
     mudarFotos(chave, (f) => f.filter((x) => x.id !== foto.id));
   }
 
@@ -152,9 +160,10 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
     if (!enquadrando) return;
     const { cor, foto } = enquadrando;
     if (foto.arquivo) URL.revokeObjectURL(foto.preview);
-    const nova: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob) };
+    // Mantém a foto original para poder ajustar de novo
+    const nova: Foto = { id: crypto.randomUUID(), arquivo: blob, preview: URL.createObjectURL(blob), original: foto.original };
     mudarFotos(cor, (f) => f.map((x) => (x.id === foto.id ? nova : x)));
-    setFila((q) => q.slice(1));
+    setEnquadrando(null);
   }
 
   function tornarPrincipal(chave: string) {
@@ -163,7 +172,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
 
   function removerCor(c: CorForm) {
     if (c.fotos.length && !confirm(`Remover a cor "${c.nome}" e as fotos dela?`)) return;
-    c.fotos.forEach((f) => f.arquivo && URL.revokeObjectURL(f.preview));
+    c.fotos.forEach(liberarFoto);
     setCores((cs) => cs.filter((x) => x.chave !== c.chave));
   }
 
@@ -213,10 +222,10 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         for (const f of c.fotos) {
           if (f.caminho) continue;
           setSalvando(`Enviando foto ${++enviadas} de ${total}...`);
-          const caminho = `${id}/${f.id}.jpg`;
+          const caminho = `${id}/${f.id}.${extensaoFoto(f.arquivo!)}`;
           const { error } = await db.storage
             .from("produtos")
-            .upload(caminho, f.arquivo!, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+            .upload(caminho, f.arquivo!, { contentType: f.arquivo!.type || "image/jpeg", cacheControl: "31536000", upsert: false });
           if (error && !error.message.includes("exists")) throw new Error("Falha ao enviar uma foto. Verifique a internet.");
           caminhos.set(f.id, caminho);
         }
@@ -401,7 +410,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
                     </button>
                     <div className="absolute inset-x-1 bottom-1 flex justify-between">
                       <BotaoFoto disabled={i === 0} onClick={() => moverFoto(c.chave, i, i - 1)} rotulo="Mover para a esquerda">‹</BotaoFoto>
-                      <BotaoFoto onClick={() => setFila([{ cor: c.chave, foto: f }])} rotulo="Enquadrar foto">
+                      <BotaoFoto onClick={() => setEnquadrando({ cor: c.chave, foto: f })} rotulo="Ajustar recorte">
                         <IconeRecorte className="size-4" />
                       </BotaoFoto>
                       <BotaoFoto disabled={i === c.fotos.length - 1} onClick={() => moverFoto(c.chave, i, i + 1)} rotulo="Mover para a direita">›</BotaoFoto>
@@ -527,8 +536,8 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
       {enquadrando && (
         <Enquadrar
           key={enquadrando.foto.id}
-          src={enquadrando.foto.preview}
-          aoCancelar={() => setFila((q) => q.slice(1))}
+          src={enquadrando.foto.original ?? enquadrando.foto.preview}
+          aoCancelar={() => setEnquadrando(null)}
           aoConcluir={concluirEnquadramento}
         />
       )}

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const ITENS = [
   { href: "/painel/atendimento", rotulo: "Atendimento", icone: "M4 6h16v10H8l-4 4z" },
   { href: "/painel/produtos", rotulo: "Produtos", icone: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
+  { href: "/painel/aparencia", rotulo: "Aparência", icone: "M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4" },
   {
     href: "/painel/configuracoes",
     rotulo: "Ajustes",
@@ -41,7 +42,7 @@ export function NavPainel({ pendentes, variante }: { pendentes: number; variante
     );
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-linha bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-linha bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
       {ITENS.map((i) => (
         <Link
           key={i.href}

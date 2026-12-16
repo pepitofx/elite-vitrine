@@ -3,7 +3,7 @@ import { cache } from "react";
 import dadosDemo from "./demo-dados.json";
 import { modoDemo, supabasePublico } from "./supabase";
 import { normalizar, ordenarTamanhos } from "./format";
-import type { Categoria, Cor, Filtros, Genero, Imagem, Produto, TipoSalto, Unidade } from "./types";
+import { SECOES_HOME, type Categoria, type Cor, type Filtros, type Genero, type Imagem, type Produto, type TipoSalto, type Unidade, type VitrineConfig } from "./types";
 
 // ---------------------------------------------------------------------
 // Leitura do catálogo. A loja tem algumas centenas de produtos no máximo,
@@ -94,13 +94,42 @@ export const getProdutos = cache(async (): Promise<Produto[]> => {
 
 export const getCategorias = cache(async (): Promise<Categoria[]> => {
   if (modoDemo) return catalogoDemo().categorias;
-  const { data, error } = await supabasePublico()
-    .from("categorias")
-    .select("id, nome, slug, ordem")
-    .eq("ativo", true)
-    .order("ordem");
+  const consulta = (campos: string) =>
+    supabasePublico().from("categorias").select(campos).eq("ativo", true).order("ordem");
+  let { data, error } = await consulta("id, nome, slug, ordem, publico");
+  // Antes de rodar migration_aparencia.sql a coluna "publico" ainda não existe
+  if (error) ({ data, error } = await consulta("id, nome, slug, ordem"));
   if (error) throw new Error(`Erro ao carregar categorias: ${error.message}`);
-  return data;
+  return (data ?? []) as unknown as Categoria[];
+});
+
+export const VITRINE_PADRAO: VitrineConfig = {
+  secoes: SECOES_HOME.map((s) => ({ id: s.id, visivel: true })),
+  banner_caminho: null,
+  banner_largura: null,
+  banner_altura: null,
+};
+
+/** Normaliza a lista de seções: ignora desconhecidas e acrescenta as que faltarem. */
+export function normalizarSecoes(secoes: unknown): VitrineConfig["secoes"] {
+  const validas = new Set(SECOES_HOME.map((s) => s.id));
+  const lista = (Array.isArray(secoes) ? secoes : [])
+    .filter((s) => validas.has(s?.id))
+    .map((s) => ({ id: s.id, visivel: s.visivel !== false }));
+  for (const s of SECOES_HOME) if (!lista.some((x) => x.id === s.id)) lista.push({ id: s.id, visivel: true });
+  return lista;
+}
+
+/** Ordem das seções e banner da página inicial (painel > Aparência). */
+export const getVitrineConfig = cache(async (): Promise<VitrineConfig> => {
+  if (modoDemo) return VITRINE_PADRAO;
+  const { data, error } = await supabasePublico()
+    .from("vitrine_config")
+    .select("secoes, banner_caminho, banner_largura, banner_altura")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data) return VITRINE_PADRAO; // tabela ainda não criada: usa o padrão
+  return { ...data, secoes: normalizarSecoes(data.secoes) } as VitrineConfig;
 });
 
 export const getUnidades = cache(async (): Promise<Unidade[]> => {
