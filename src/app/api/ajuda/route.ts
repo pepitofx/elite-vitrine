@@ -139,6 +139,8 @@ export async function POST(req: Request) {
       messages,
     });
 
+    if (process.env.NODE_ENV !== "production") console.log("Elite Ajuda uso:", JSON.stringify(resposta.usage));
+
     if (resposta.stop_reason === "refusal")
       return Response.json({ mensagem: "Desculpe, não posso ajudar com isso. Posso te ajudar a escolher um calçado ou uma bolsa?", opcoes: ["Recomeçar"], produtos: [] });
 

@@ -160,7 +160,7 @@ export function EliteAjuda() {
             )}
           </div>
         )}
-        <div ref={fim} />
+        <div ref={fim} className="scroll-mb-36" />
       </div>
 
       <form
