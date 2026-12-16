@@ -68,6 +68,10 @@ export default async function Home() {
               Ver tudo
             </Link>
           </div>
+          <Link href="/ajuda" className="mt-3 flex items-center justify-center gap-1 text-sm text-cafe underline-offset-4 hover:underline">
+            Não sabe o que escolher? Converse com a <strong className="font-medium">Elite Ajuda</strong>
+            <IconeSeta className="size-4" />
+          </Link>
         </div>
       </section>
 

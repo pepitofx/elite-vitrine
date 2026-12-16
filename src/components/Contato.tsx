@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { Unidade } from "@/lib/types";
 import { linkWhatsApp, mascararTelefone } from "@/lib/format";
@@ -22,12 +23,15 @@ export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; c
   const abrir = useCallback(() => setAberto(true), []);
   const fechar = useCallback(() => setAberto(false), []);
   const valor = useMemo(() => ({ abrir, unidades }), [abrir, unidades]);
+  // Na Elite Ajuda o campo de mensagem ocupa a parte de baixo da tela
+  const semFlutuante = usePathname() === "/ajuda";
 
   return (
     <ContatoCtx.Provider value={valor}>
       {children}
 
       {/* Botão flutuante (alto o bastante para não ficar sob selos no canto da tela) */}
+      {!semFlutuante && (
       <button
         type="button"
         onClick={abrir}
@@ -36,6 +40,7 @@ export function ContatoProvider({ unidades, children }: { unidades: Unidade[]; c
         <IconeWhatsApp className="size-5" />
         Entre em contato
       </button>
+      )}
 
       <Folha aberta={aberto} aoFechar={fechar} titulo="Fale com a Elite">
         <p className="mb-4 text-sm text-cafe-claro">Escolha a loja para falar com a nossa equipe.</p>

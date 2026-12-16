@@ -12,8 +12,12 @@ export function Cabecalho() {
           <Link href="/produtos?lista=lancamentos" className="hover:text-preto">Lançamentos</Link>
           <Link href="/produtos?lista=promocoes" className="hover:text-preto">Promoções</Link>
           <Link href="/produtos" className="hover:text-preto">Todos os produtos</Link>
+          <Link href="/ajuda" className="hover:text-preto">Elite Ajuda</Link>
         </nav>
         <div className="flex items-center gap-1">
+          <Link href="/ajuda" className="rounded-full border border-cafe px-3 py-1.5 text-xs font-medium text-cafe hover:bg-cafe hover:text-off md:hidden">
+            Elite Ajuda
+          </Link>
           <Link href="/produtos?buscar=1" className="rounded-full p-2.5 text-cafe hover:bg-creme" aria-label="Buscar produtos">
             <IconeBusca className="size-6" />
           </Link>
