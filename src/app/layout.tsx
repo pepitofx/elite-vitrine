@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { OG_BASE, OG_IMAGEM_PADRAO, SITE_NOME, SITE_URL } from "@/lib/site";
 import { Poppins } from "next/font/google";
 import "./globals.css";
 
@@ -12,10 +13,15 @@ const poppins = Poppins({
   weight: ["400", "500", "600", "700"],
 });
 
+const DESCRICAO = "Vitrine virtual da Elite Calçados & Bolsas: lançamentos, promoções e atendimento pelo WhatsApp.";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.URL ?? "http://localhost:3000"),
-  title: { default: "Elite Calçados & Bolsas", template: "%s | Elite Calçados & Bolsas" },
-  description: "Vitrine virtual da Elite Calçados & Bolsas: lançamentos, promoções e atendimento pelo WhatsApp.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_NOME, template: `%s | ${SITE_NOME}` },
+  description: DESCRICAO,
+  alternates: { canonical: "/" },
+  openGraph: { ...OG_BASE, url: "/", title: SITE_NOME, description: DESCRICAO, images: [OG_IMAGEM_PADRAO] },
+  twitter: { card: "summary_large_image", title: SITE_NOME, description: DESCRICAO, images: [OG_IMAGEM_PADRAO.url] },
 };
 
 export const viewport: Viewport = {

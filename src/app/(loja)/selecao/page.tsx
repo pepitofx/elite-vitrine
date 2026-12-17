@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_BASE, OG_IMAGEM_PADRAO } from "@/lib/site";
 import Link from "next/link";
 import { getProdutos } from "@/lib/catalogo";
 import { lerSelecao } from "@/lib/selecao";
@@ -9,9 +10,12 @@ import { IconeSeta } from "@/components/Icones";
 export async function generateMetadata(props: PageProps<"/selecao">): Promise<Metadata> {
   const sp = await props.searchParams;
   const titulo = typeof sp.titulo === "string" && sp.titulo.trim() ? sp.titulo.slice(0, 90) : "Sua seleção Elite";
+  const descricao = "Seleção de calçados e bolsas montada pela Elite Ajuda, assistente da Elite Calçados & Bolsas.";
+  // Link compartilhável: a prévia mostra o título da seleção (sem canônico, cada seleção é única)
   return {
     title: titulo,
-    description: "Seleção de calçados e bolsas montada pela Elite Ajuda, assistente da Elite Calçados & Bolsas.",
+    description: descricao,
+    openGraph: { ...OG_BASE, title: titulo, description: descricao, images: [OG_IMAGEM_PADRAO] },
   };
 }
 

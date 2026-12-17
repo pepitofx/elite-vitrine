@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduto, getProdutos } from "@/lib/catalogo";
-import { formatarPreco } from "@/lib/format";
+import { formatarPreco, textoParcelamento } from "@/lib/format";
+import { OG_BASE, OG_IMAGEM_PADRAO } from "@/lib/site";
 import { urlImagem } from "@/lib/imagem";
 import { DetalheProduto } from "@/components/DetalheProduto";
 import { CartaoProduto } from "@/components/CartaoProduto";
@@ -12,12 +13,23 @@ export async function generateMetadata(props: PageProps<"/produto/[slug]">): Pro
   const { slug } = await props.params;
   const p = await getProduto(slug);
   if (!p) return { title: "Produto não encontrado" };
-  const descricao = `${formatarPreco(p.preco_centavos)}${p.descricao ? ` · ${p.descricao}` : ""}`;
+  const parcelas = textoParcelamento(p.preco_centavos);
+  const descricao = [
+    `${formatarPreco(p.preco_centavos)}${parcelas ? ` ${parcelas}` : ""}`,
+    p.descricao?.replace(/\s+/g, " ").slice(0, 160),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const url = `/produto/${p.slug}`;
+  const foto = p.imagens[0]?.caminho;
+  const imagens = foto ? [{ url: urlImagem(foto), alt: p.nome }] : [OG_IMAGEM_PADRAO];
   return {
     title: p.nome,
     description: descricao,
+    alternates: { canonical: url },
     // Prévia com foto ao compartilhar o link no WhatsApp/Instagram
-    openGraph: { title: p.nome, description: descricao, images: [urlImagem(p.imagens[0]?.caminho)] },
+    openGraph: { ...OG_BASE, url, title: p.nome, description: descricao, images: imagens },
+    twitter: { card: "summary_large_image", title: p.nome, description: descricao, images: imagens.map((i) => i.url) },
   };
 }
 
