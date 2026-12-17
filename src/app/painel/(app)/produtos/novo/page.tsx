@@ -1,7 +1,7 @@
-import { categoriasPainel } from "@/lib/painel-dados";
+import { marcasPainel, categoriasPainel } from "@/lib/painel-dados";
 import { FormProduto } from "@/components/painel/FormProduto";
 
 export default async function NovoProduto() {
-  const categorias = await categoriasPainel();
-  return <FormProduto categorias={categorias} produto={null} />;
+  const [categorias, marcas] = await Promise.all([categoriasPainel(), marcasPainel()]);
+  return <FormProduto categorias={categorias} marcas={marcas ?? []} produto={null} />;
 }

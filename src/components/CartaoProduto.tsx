@@ -32,6 +32,9 @@ export function CartaoProduto({ produto: p, prioridade = false }: { produto: Pro
         )}
       </div>
       <div className="mt-3 px-0.5">
+        {p.marca && (
+          <p className="mb-0.5 truncate text-[0.62rem] font-medium uppercase tracking-[0.2em] text-cafe-claro">{p.marca.nome}</p>
+        )}
         <p className="line-clamp-2 text-[0.82rem] leading-snug text-preto">{p.nome}</p>
         <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
           <span className="text-sm font-semibold tracking-wide text-cafe">{formatarPreco(p.preco_centavos)}</span>

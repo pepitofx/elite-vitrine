@@ -95,8 +95,16 @@ export function DetalheProduto({ produto: p }: { produto: Produto }) {
 
       {/* Informações e escolhas */}
       <div className="px-4 md:px-0">
-        {p.categoria && (
-          <p className="text-xs uppercase tracking-[0.25em] text-cafe-claro">{p.categoria.nome}</p>
+        {(p.marca || p.categoria) && (
+          <p className="text-xs uppercase tracking-[0.25em] text-cafe-claro">
+            {p.marca && (
+              <a href={`/produtos?marca=${p.marca.slug}`} className="font-semibold text-cafe hover:text-preto">
+                {p.marca.nome}
+              </a>
+            )}
+            {p.marca && p.categoria && <span className="mx-2 text-cafe/30">·</span>}
+            {p.categoria?.nome}
+          </p>
         )}
         <h1 className="mt-1 font-serif font-semibold tracking-tight text-2xl leading-tight md:text-3xl">{p.nome}</h1>
         <p className="mt-2 flex items-baseline gap-3">

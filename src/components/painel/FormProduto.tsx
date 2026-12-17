@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Categoria, Produto } from "@/lib/types";
+import type { Categoria, Marca, Produto } from "@/lib/types";
 import { GENEROS, TAMANHOS } from "@/lib/types";
 import { excluirProduto, salvarProduto } from "@/app/painel/acoes";
 import { formatarPreco, ordenarTamanhos } from "@/lib/format";
@@ -69,7 +69,15 @@ const centavosDeTexto = (t: string) => {
   return d ? Number(d) : null;
 };
 
-export function FormProduto({ produto, categorias }: { produto: Produto | null; categorias: Categoria[] }) {
+export function FormProduto({
+  produto,
+  categorias,
+  marcas,
+}: {
+  produto: Produto | null;
+  categorias: Categoria[];
+  marcas: (Marca & { ativo: boolean })[];
+}) {
   const router = useRouter();
   const [id] = useState(() => produto?.id ?? crypto.randomUUID());
   const [nome, setNome] = useState(produto?.nome ?? "");
@@ -78,6 +86,9 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
   const [descricao, setDescricao] = useState(produto?.descricao ?? "");
   const [genero, setGenero] = useState<string>(produto?.genero ?? "");
   const [categoriaId, setCategoriaId] = useState<string | null>(produto?.categoria?.id ?? null);
+  const [marcaId, setMarcaId] = useState<string>(produto?.marca?.id ?? "");
+  // Marcas ativas em ordem alfabética (+ a marca atual do produto, mesmo se foi desativada)
+  const opcoesMarca = marcas.filter((m) => m.ativo || m.id === produto?.marca?.id);
   const [lancamento, setLancamento] = useState(produto?.lancamento ?? true);
   const [destaque, setDestaque] = useState(produto?.destaque ?? false);
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
@@ -254,6 +265,7 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         preco_antigo_centavos: precoAntigo || null,
         genero,
         categoria_id: categoriaId,
+        marca_id: marcaId || null,
         lancamento,
         destaque,
         ativo,
@@ -345,6 +357,20 @@ export function FormProduto({ produto, categorias }: { produto: Produto | null; 
         </Campo>
         <Campo rotulo="Gênero">
           <Chips opcoes={GENEROS.map((g) => ({ valor: g.valor, rotulo: g.rotulo }))} valor={genero} aoMudar={(v) => setGenero(v ?? "")} />
+        </Campo>
+        <Campo rotulo="Marca">
+          <select value={marcaId} onChange={(e) => setMarcaId(e.target.value)} className="campo">
+            <option value="">Sem marca</option>
+            {opcoesMarca.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+                {m.ativo ? "" : " (desativada)"}
+              </option>
+            ))}
+          </select>
+          {marcas.length === 0 && (
+            <span className="mt-1 block text-xs text-cafe-claro">Cadastre as marcas em Ajustes &gt; Marcas.</span>
+          )}
         </Campo>
         <Campo rotulo="Categoria">
           <Chips

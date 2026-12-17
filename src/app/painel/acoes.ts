@@ -49,6 +49,7 @@ export interface ProdutoForm {
   preco_antigo_centavos: number | null;
   genero: string;
   categoria_id: string | null;
+  marca_id: string | null;
   lancamento: boolean;
   destaque: boolean;
   ativo: boolean;
@@ -99,6 +100,7 @@ export async function salvarProduto(p: ProdutoForm): Promise<Resultado> {
     preco_antigo_centavos: p.preco_antigo_centavos,
     genero: p.genero,
     categoria_id: p.categoria_id || null,
+    marca_id: p.marca_id || null,
     lancamento: p.lancamento,
     destaque: p.destaque,
     ativo: p.ativo,
@@ -276,6 +278,35 @@ export async function salvarBanner(banner: { caminho: string; largura: number; a
   if (error) return { ok: false, erro: "Não foi possível salvar o banner." };
   if (atual?.banner_caminho && atual.banner_caminho !== banner?.caminho)
     await db.storage.from("produtos").remove([atual.banner_caminho]);
+  refresh();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- marcas
+
+const SQL_MARCAS = "Rode antes o arquivo supabase/migration_marcas.sql no Supabase (SQL Editor).";
+
+export async function salvarMarca(id: string | null, nome: string, ativo = true): Promise<Resultado> {
+  const limpo = nome.trim().replace(/\s+/g, " ");
+  if (limpo.length < 2) return { ok: false, erro: "Digite o nome da marca." };
+  if (limpo.length > 60) return { ok: false, erro: "Nome muito longo." };
+  const { db } = await exigirLogin();
+  const dados = { nome: limpo, slug: criarSlug(limpo), ativo };
+  const { error } = id ? await db.from("marcas").update(dados).eq("id", id) : await db.from("marcas").insert(dados);
+  if (error) {
+    if (error.code === "23505") return { ok: false, erro: "Essa marca já está cadastrada." };
+    if (error.code === "42P01" || error.message.includes("marcas")) return { ok: false, erro: SQL_MARCAS };
+    return { ok: false, erro: "Não foi possível salvar a marca." };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Exclui a marca. Os produtos dela continuam cadastrados, só ficam sem marca (o banco faz isso sozinho). */
+export async function excluirMarca(id: string): Promise<Resultado> {
+  const { db } = await exigirLogin();
+  const { error } = await db.from("marcas").delete().eq("id", id);
+  if (error) return { ok: false, erro: "Não foi possível excluir a marca." };
   refresh();
   return { ok: true };
 }

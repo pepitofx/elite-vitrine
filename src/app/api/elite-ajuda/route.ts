@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { getProdutos, getUnidades } from "@/lib/catalogo";
+import { getMarcas, getProdutos, getUnidades } from "@/lib/catalogo";
 import { sugerirTamanho, tabelaParaTexto, type GeneroTabela } from "@/lib/medidas";
 import { formatarPreco } from "@/lib/format";
 import type { Produto } from "@/lib/types";
@@ -46,11 +46,12 @@ const FORMATO = {
           saltos: lista("Tipos de salto aceitos (vazio = tanto faz).", ["alto", "medio", "baixo", "sem_salto"]),
           ocasioes: lista("Ocasiões (vazio = tanto faz).", ["dia_a_dia", "trabalho", "festa", "esporte"]),
           cores: lista("Cores pedidas, como aparecem no catálogo (vazio = tanto faz)."),
+          marcas: lista("Marcas pedidas, com o nome exato da lista de marcas da loja (vazio = tanto faz)."),
           tamanho: { type: "string", description: "Tamanho pedido (ex.: 37) ou vazio." },
           termos: { type: "string", description: "Palavras específicas pedidas que não cabem nos outros campos (ex.: anabela, couro) ou vazio." },
           so_promocao: { type: "boolean", description: "true só se o cliente pediu promoções." },
         },
-        required: ["pronta", "titulo", "genero", "tipo", "categorias", "saltos", "ocasioes", "cores", "tamanho", "termos", "so_promocao"],
+        required: ["pronta", "titulo", "genero", "tipo", "categorias", "saltos", "ocasioes", "cores", "marcas", "tamanho", "termos", "so_promocao"],
         additionalProperties: false,
       },
       medidas: {
@@ -94,6 +95,8 @@ Se o cliente informar quantos centímetros mede o pé, indique o número cuja me
 
 Endereços: quando perguntarem onde ficam as lojas, endereço, localização ou como chegar, responda com uma frase curta e marque como_chegar=true (o chat mostra um cartão com as duas lojas e o botão de rota no Google Maps); não repita os endereços inteiros na mensagem. Nos outros casos, como_chegar=false.
 
+Marcas: a loja trabalha SOMENTE com as marcas da lista "Marcas da loja" abaixo. Se perguntarem quais marcas vocês têm, cite só essas. Se o cliente pedir uma marca, coloque o nome exato dela em "marcas" e monte a seleção; o sistema avisa com transparência quando não houver aquela marca e completa com opções parecidas de outras marcas. Se pedirem uma marca que não está na lista, coloque o nome dela em "termos" (o produto pode ter a marca no nome) e monte a seleção; se nenhum produto do catálogo citar essa marca, diga com gentileza que no momento não temos essa marca na vitrine e ofereça opções parecidas. Se a lista de marcas estiver vazia, nunca diga que a loja não trabalha com uma marca: diga que a equipe confirma pelo WhatsApp.
+
 Regras:
 - Nunca invente produtos, cores, tamanhos, preços ou promoções; use apenas o que existe no catálogo abaixo.
 - Você não sabe o estoque: a equipe confirma a disponibilidade pelo WhatsApp. Não prometa entrega, desconto ou reserva.
@@ -109,6 +112,7 @@ function linhaCatalogo(p: Produto) {
     `nome: ${p.nome}`,
     `gênero: ${p.genero}`,
     `categoria: ${p.categoria?.nome ?? "sem categoria"}`,
+    p.marca ? `marca: ${p.marca.nome}` : null,
     `preço: ${formatarPreco(p.preco_centavos)}`,
     p.preco_antigo_centavos ? `promoção (de ${formatarPreco(p.preco_antigo_centavos)})` : null,
     p.lancamento ? "lançamento" : null,
@@ -199,7 +203,7 @@ export async function POST(req: Request) {
   const falas = validar(await req.json().catch(() => null));
   if (!falas) return Response.json({ erro: "Mensagem inválida." }, { status: 400 });
 
-  const [produtos, unidades] = await Promise.all([getProdutos(), getUnidades().catch(() => [])]);
+  const [produtos, unidades, marcas] = await Promise.all([getProdutos(), getUnidades().catch(() => []), getMarcas()]);
   if (!process.env.ANTHROPIC_API_KEY) return guiado(falas, produtos);
   const catalogo = produtos.map(linhaCatalogo).join("\n");
   const lojasTexto = unidades.map((u) => `- ${u.nome}: ${u.endereco ?? "endereço não cadastrado"}`).join("\n");
@@ -224,7 +228,7 @@ export async function POST(req: Request) {
         // O catálogo muda pouco: fica em cache entre as mensagens da conversa
         {
           type: "text",
-          text: `Lojas (responda com o endereço completo quando perguntarem onde ficam):\n${lojasTexto}\n\nCatálogo atual da loja (${produtos.length} produtos):\n${catalogo}`,
+          text: `Lojas (responda com o endereço completo quando perguntarem onde ficam):\n${lojasTexto}\n\nMarcas da loja: ${marcas.length ? marcas.map((m) => m.nome).join(", ") : "nenhuma cadastrada"}\n\nCatálogo atual da loja (${produtos.length} produtos):\n${catalogo}`,
           cache_control: { type: "ephemeral" },
         },
       ],

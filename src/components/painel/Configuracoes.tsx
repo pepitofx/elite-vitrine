@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { Categoria, Unidade } from "@/lib/types";
-import { moverCategoria, salvarCategoria, salvarPublicoCategoria, salvarUnidade } from "@/app/painel/acoes";
+import type { Categoria, Marca, Unidade } from "@/lib/types";
+import { excluirMarca, moverCategoria, salvarCategoria, salvarMarca, salvarPublicoCategoria, salvarUnidade } from "@/app/painel/acoes";
 import { mascararTelefone } from "@/lib/format";
 
 export function FormUnidade({ unidade: u }: { unidade: Unidade }) {
@@ -161,6 +161,95 @@ function LinhaCategoria({
           </button>
         ))}
       </div>
+    </li>
+  );
+}
+
+export function ListaMarcas({ marcas }: { marcas: (Marca & { ativo: boolean; produtos: number })[] }) {
+  const [pendente, iniciar] = useTransition();
+  const [nova, setNova] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+
+  const rodar = (fn: () => Promise<{ ok: boolean; erro?: string }>, depois?: () => void) =>
+    iniciar(async () => {
+      const r = await fn();
+      setErro(r.ok ? null : (r.erro ?? "Erro"));
+      if (r.ok) depois?.();
+    });
+
+  return (
+    <div className={`mt-4 ${pendente ? "opacity-70" : ""}`}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          rodar(() => salvarMarca(null, nova), () => setNova(""));
+        }}
+        className="flex gap-2"
+      >
+        <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="Nova marca (ex.: Modare)" className="campo flex-1" />
+        <button disabled={pendente} className="rounded-full bg-cafe px-5 text-sm font-medium text-off disabled:opacity-60">
+          Adicionar
+        </button>
+      </form>
+      {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
+
+      {marcas.length > 0 ? (
+        <ul className="mt-3 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-white">
+          {marcas.map((m) => (
+            <LinhaMarca
+              key={m.id}
+              marca={m}
+              aoSalvar={(nome, ativo) => rodar(() => salvarMarca(m.id, nome, ativo))}
+              aoExcluir={() => {
+                const aviso = m.produtos
+                  ? `Excluir a marca ${m.nome}? Os ${m.produtos} produto(s) dela continuam cadastrados, só ficam sem marca.`
+                  : `Excluir a marca ${m.nome}?`;
+                if (confirm(aviso)) rodar(() => excluirMarca(m.id));
+              }}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 text-sm text-cafe-claro">Nenhuma marca cadastrada ainda.</p>
+      )}
+    </div>
+  );
+}
+
+function LinhaMarca({
+  marca: m,
+  aoSalvar,
+  aoExcluir,
+}: {
+  marca: Marca & { ativo: boolean; produtos: number };
+  aoSalvar: (nome: string, ativo: boolean) => void;
+  aoExcluir: () => void;
+}) {
+  const [nome, setNome] = useState(m.nome);
+  return (
+    <li className="flex items-center gap-2 p-2">
+      <input
+        value={nome}
+        onChange={(e) => setNome(e.target.value)}
+        onBlur={() => nome.trim() !== m.nome && aoSalvar(nome, m.ativo)}
+        aria-label="Nome da marca"
+        className={`min-w-0 flex-1 rounded-lg px-2 py-2 text-[16px] outline-none focus:bg-creme ${m.ativo ? "" : "text-cafe-claro line-through"}`}
+      />
+      <span className="hidden shrink-0 text-xs text-cafe-claro sm:inline">
+        {m.produtos} {m.produtos === 1 ? "produto" : "produtos"}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={m.ativo}
+        onClick={() => aoSalvar(nome, !m.ativo)}
+        className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${m.ativo ? "bg-emerald-100 text-emerald-900" : "bg-creme text-cafe-claro"}`}
+      >
+        {m.ativo ? "Ativa" : "Desativada"}
+      </button>
+      <button type="button" onClick={aoExcluir} aria-label={`Excluir ${m.nome}`} className="shrink-0 rounded-full px-2 py-1.5 text-xs text-red-700">
+        Excluir
+      </button>
     </li>
   );
 }

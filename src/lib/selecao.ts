@@ -13,6 +13,7 @@ export interface Criterios {
   saltos: TipoSalto[];
   ocasioes: string[]; // dia_a_dia, trabalho, festa, esporte
   cores: string[];
+  marcas: string[]; // nomes de marca (ex.: "Modare")
   tamanho: string; // "" = qualquer
   termos: string; // palavras livres (ex.: "anabela", "couro")
   so_promocao: boolean;
@@ -58,6 +59,8 @@ function pontuar(p: Produto, c: Criterios) {
       pesar(3, perto ? 0.5 : 0);
     }
   }
+  const marcasPedidas = (c.marcas ?? []).map(normalizar).filter(Boolean);
+  if (marcasPedidas.length) pesar(4, p.marca && marcasPedidas.includes(normalizar(p.marca.nome)) ? 1 : 0);
   const coresPedidas = c.cores.map(normalizar).filter(Boolean);
   const coresOk = coresPedidas.length
     ? p.cores.filter((cor) => coresPedidas.some((pedida) => normalizar(cor.nome).includes(pedida)))
@@ -70,7 +73,7 @@ function pontuar(p: Produto, c: Criterios) {
   if (c.ocasioes.length) pesar(1, p.ocasioes.some((o) => c.ocasioes.includes(o)) ? 1 : 0);
   const termos = normalizar(c.termos).split(/\s+/).filter((t) => t.length > 2);
   if (termos.length) {
-    const texto = normalizar([p.nome, p.descricao, ...p.cores.map((x) => x.nome)].filter(Boolean).join(" "));
+    const texto = normalizar([p.nome, p.descricao, p.marca?.nome, ...p.cores.map((x) => x.nome)].filter(Boolean).join(" "));
     pesar(2, termos.filter((t) => texto.includes(t)).length / termos.length);
   }
   if (c.so_promocao) pesar(1, p.preco_antigo_centavos && p.preco_antigo_centavos > p.preco_centavos ? 1 : 0);
@@ -106,6 +109,7 @@ export function chipsDosCriterios(c: Criterios): string[] {
   if (c.tipo === "bolsa") chips.push("Bolsas");
   if (c.genero !== "qualquer" && c.tipo !== "bolsa") chips.push(c.genero === "feminino" ? "Feminino" : "Masculino");
   chips.push(...c.categorias.filter((x) => normalizar(x) !== "bolsas" || c.tipo !== "bolsa"));
+  chips.push(...(c.marcas ?? []));
   chips.push(...c.saltos.map((s) => SALTO_ROTULO[s]));
   chips.push(...c.ocasioes.map((o) => OCASIAO_ROTULO[o] ?? o));
   chips.push(...c.cores.map((x) => x.charAt(0).toUpperCase() + x.slice(1)));

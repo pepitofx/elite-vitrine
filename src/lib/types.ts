@@ -43,6 +43,12 @@ export interface Cor {
   imagens: Imagem[];
 }
 
+export interface Marca {
+  id: string;
+  nome: string;
+  slug: string;
+}
+
 export interface Produto {
   id: string;
   nome: string;
@@ -52,6 +58,8 @@ export interface Produto {
   preco_antigo_centavos: number | null;
   genero: Genero;
   categoria: Categoria | null;
+  /** Marca (opcional). Marcas desativadas no painel não aparecem na vitrine. */
+  marca: Marca | null;
   lancamento: boolean;
   /** Coluna antiga "destaque": hoje significa "Promoção". */
   destaque: boolean;
@@ -77,6 +85,7 @@ export interface Filtros {
   q?: string;
   genero?: string;
   categoria?: string;
+  marca?: string;
   cor?: string;
   tamanho?: string;
 }

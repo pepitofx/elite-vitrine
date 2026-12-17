@@ -3,7 +3,7 @@ import { cache } from "react";
 import dadosDemo from "./demo-dados.json";
 import { modoDemo, supabasePublico } from "./supabase";
 import { normalizar, ordenarTamanhos } from "./format";
-import { SECOES_HOME, type Categoria, type Cor, type Filtros, type Genero, type Imagem, type Produto, type TipoSalto, type Unidade, type VitrineConfig } from "./types";
+import { SECOES_HOME, type Categoria, type Cor, type Filtros, type Genero, type Imagem, type Marca, type Produto, type TipoSalto, type Unidade, type VitrineConfig } from "./types";
 
 // ---------------------------------------------------------------------
 // Leitura do catálogo. A loja tem algumas centenas de produtos no máximo,
@@ -15,12 +15,14 @@ export const SELECT_PRODUTO = `
   id, nome, slug, descricao, preco_centavos, preco_antigo_centavos, genero,
   lancamento, destaque, ativo, tipo_salto, ocasioes, criado_em,
   categoria:categorias ( id, nome, slug, ordem ),
+  marca:marcas ( id, nome, slug ),
   imagens:produto_imagens ( id, caminho, ordem, cor_id ),
   cores:produto_cores ( id, nome, cor_hex, ordem, tamanhos:cor_tamanhos ( tamanho ) )
 `;
 
-export type LinhaProduto = Omit<Produto, "cores" | "categoria" | "imagens"> & {
+export type LinhaProduto = Omit<Produto, "cores" | "categoria" | "imagens" | "marca"> & {
   categoria: Categoria | Categoria[] | null;
+  marca?: Marca | Marca[] | null;
   imagens: (Imagem & { cor_id: string | null })[];
   cores: (Omit<Cor, "tamanhos" | "imagens"> & { tamanhos: { tamanho: string }[] })[];
 };
@@ -37,7 +39,8 @@ export function montarProduto(l: LinhaProduto): Produto {
   }));
   // Fotos "do produto" = as da cor principal; se ela não tiver, a primeira cor que tiver; senão, todas.
   const imagens = cores.find((c) => c.imagens.length)?.imagens ?? [...l.imagens].sort(porOrdem).map(semCor);
-  return { ...l, categoria, cores, imagens };
+  const marca = (Array.isArray(l.marca) ? l.marca[0] : l.marca) ?? null;
+  return { ...l, categoria, marca, cores, imagens };
 }
 
 function catalogoDemo(): { produtos: Produto[]; categorias: Categoria[]; unidades: Unidade[] } {
@@ -55,6 +58,7 @@ function catalogoDemo(): { produtos: Produto[]; categorias: Categoria[]; unidade
       descricao: p.descricao,
       preco_centavos: p.preco,
       preco_antigo_centavos: p.preco_antigo,
+      marca: null,
       genero: p.genero as Genero,
       categoria: categorias.find((c) => c.slug === p.categoria) ?? null,
       lancamento: p.lancamento,
@@ -101,6 +105,14 @@ export const getCategorias = cache(async (): Promise<Categoria[]> => {
   if (error) ({ data, error } = await consulta("id, nome, slug, ordem"));
   if (error) throw new Error(`Erro ao carregar categorias: ${error.message}`);
   return (data ?? []) as unknown as Categoria[];
+});
+
+/** Marcas ativas (só as ativas são visíveis ao visitante pelas regras do banco). */
+export const getMarcas = cache(async (): Promise<Marca[]> => {
+  if (modoDemo) return [];
+  const { data, error } = await supabasePublico().from("marcas").select("id, nome, slug").eq("ativo", true).order("nome");
+  if (error) return []; // tabela ainda não criada
+  return data;
 });
 
 export const VITRINE_PADRAO: VitrineConfig = {
@@ -158,7 +170,11 @@ export async function getOpcoesFiltro() {
       if (!cores.has(c.nome)) cores.set(c.nome, c.cor_hex);
       c.tamanhos.forEach((t) => tamanhos.add(t));
     }
+  // Marcas que têm produto ativo (para o filtro)
+  const marcas = new Map<string, Marca>();
+  for (const p of produtos) if (p.marca) marcas.set(p.marca.slug, p.marca);
   return {
+    marcas: [...marcas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     cores: [...cores].map(([nome, hex]) => ({ nome, hex })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     tamanhos: ordenarTamanhos([...tamanhos]),
   };
@@ -170,12 +186,13 @@ export function filtrarProdutos(produtos: Produto[], f: Filtros): Produto[] {
   return produtos.filter((p) => {
     if (f.genero && p.genero !== f.genero && !(p.genero === "unissex" && f.genero !== "unissex")) return false;
     if (f.categoria && p.categoria?.slug !== f.categoria) return false;
+    if (f.marca && p.marca?.slug !== f.marca) return false;
     const coresOk = p.cores.filter((c) => !cor || normalizar(c.nome) === cor);
     if (cor && coresOk.length === 0) return false;
     if (f.tamanho && !coresOk.some((c) => c.tamanhos.includes(f.tamanho!))) return false;
     if (termos.length) {
       const texto = normalizar(
-        [p.nome, p.descricao, p.categoria?.nome, p.genero, ...p.cores.map((c) => c.nome)].filter(Boolean).join(" "),
+        [p.nome, p.descricao, p.categoria?.nome, p.marca?.nome, p.genero, ...p.cores.map((c) => c.nome)].filter(Boolean).join(" "),
       );
       if (!termos.every((t) => texto.includes(t))) return false;
     }

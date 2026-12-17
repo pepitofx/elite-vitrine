@@ -2,18 +2,19 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import type { Categoria } from "@/lib/types";
+import type { Categoria, Marca } from "@/lib/types";
 import { GENEROS } from "@/lib/types";
 import { Folha } from "./Folha";
 import { IconeBusca, IconeFechar, IconeFiltro } from "./Icones";
 
 type Opcoes = {
   categorias: Categoria[];
+  marcas: Marca[];
   cores: { nome: string; hex: string | null }[];
   tamanhos: string[];
 };
 
-const CHAVES = ["genero", "categoria", "cor", "tamanho"] as const;
+const CHAVES = ["genero", "categoria", "marca", "cor", "tamanho"] as const;
 
 export function BarraFiltros({ opcoes, total }: { opcoes: Opcoes; total: number }) {
   const router = useRouter();
@@ -46,12 +47,14 @@ export function BarraFiltros({ opcoes, total }: { opcoes: Opcoes; total: number 
         ? GENEROS.find((g) => g.valor === v)?.rotulo
         : k === "categoria"
           ? opcoes.categorias.find((c) => c.slug === v)?.nome
-          : k === "tamanho"
+          : k === "marca"
+            ? opcoes.marcas.find((m) => m.slug === v)?.nome
+            : k === "tamanho"
             ? v === "Único" ? "Tamanho único" : `Tam. ${v}`
             : v;
     return { chave: k, rotulo: rotulo ?? v };
   });
-  const qtdFiltrosFolha = ["categoria", "cor", "tamanho"].filter((k) => params.get(k)).length;
+  const qtdFiltrosFolha = ["categoria", "marca", "cor", "tamanho"].filter((k) => params.get(k)).length;
 
   return (
     <div className="space-y-3">
@@ -143,6 +146,15 @@ export function BarraFiltros({ opcoes, total }: { opcoes: Opcoes; total: number 
             </Chip>
           ))}
         </GrupoFiltro>
+        {opcoes.marcas.length > 0 && (
+          <GrupoFiltro titulo="Marca">
+            {opcoes.marcas.map((m) => (
+              <Chip key={m.id} ativo={params.get("marca") === m.slug} onClick={() => alternar("marca", m.slug)}>
+                {m.nome}
+              </Chip>
+            ))}
+          </GrupoFiltro>
+        )}
         <GrupoFiltro titulo="Cor">
           {opcoes.cores.map((c) => (
             <Chip key={c.nome} ativo={params.get("cor") === c.nome} onClick={() => alternar("cor", c.nome)}>

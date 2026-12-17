@@ -18,6 +18,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
     q: texto("q"),
     genero: texto("genero"),
     categoria: texto("categoria"),
+    marca: texto("marca"),
     cor: texto("cor"),
     tamanho: texto("tamanho"),
   };
@@ -32,7 +33,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
   const categoriaAtual = categorias.find((c) => c.slug === filtros.categoria);
   const categoriaVazia =
     categoriaAtual &&
-    !filtros.q && !filtros.cor && !filtros.tamanho && !lista &&
+    !filtros.q && !filtros.marca && !filtros.cor && !filtros.tamanho && !lista &&
     !todos.some(
       (p) =>
         p.categoria?.slug === categoriaAtual.slug &&
@@ -44,6 +45,7 @@ export default async function PaginaProdutos(props: PageProps<"/produtos">) {
   const titulo =
     (lista && TITULOS[lista]) ||
     categorias.find((c) => c.slug === filtros.categoria)?.nome ||
+    opcoes.marcas.find((m) => m.slug === filtros.marca)?.nome ||
     (filtros.q ? `Busca: “${filtros.q}”` : "Todos os produtos");
 
   return (

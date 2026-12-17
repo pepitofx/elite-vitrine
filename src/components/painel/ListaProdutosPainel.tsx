@@ -12,7 +12,7 @@ export function ListaProdutosPainel({ produtos }: { produtos: Produto[] }) {
   const [busca, setBusca] = useState("");
   const [pendente, iniciar] = useTransition();
   const termo = normalizar(busca);
-  const lista = termo ? produtos.filter((p) => normalizar(`${p.nome} ${p.categoria?.nome ?? ""}`).includes(termo)) : produtos;
+  const lista = termo ? produtos.filter((p) => normalizar(`${p.nome} ${p.categoria?.nome ?? ""} ${p.marca?.nome ?? ""}`).includes(termo)) : produtos;
 
   return (
     <>
@@ -40,7 +40,7 @@ export function ListaProdutosPainel({ produtos }: { produtos: Produto[] }) {
                 <p className="truncate font-medium">{p.nome}</p>
                 <p className="text-sm text-cafe">{formatarPreco(p.preco_centavos)}</p>
                 <p className="truncate text-xs text-cafe-claro">
-                  {[p.categoria?.nome, p.lancamento && "Lançamento", p.destaque && "Promoção", `${p.imagens.length} foto(s)`]
+                  {[p.marca?.nome, p.categoria?.nome, p.lancamento && "Lançamento", p.destaque && "Promoção", `${p.imagens.length} foto(s)`]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

@@ -101,6 +101,7 @@ export function respostaGuiada(respostasCliente: string[], produtos: Produto[]):
     saltos: salto && salto !== "*" ? [salto] : [],
     ocasioes: [],
     cores: [],
+    marcas: [],
     tamanho: "",
     termos: "",
     so_promocao: false,
