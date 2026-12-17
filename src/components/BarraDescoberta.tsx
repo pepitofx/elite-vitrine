@@ -7,8 +7,6 @@ import { IconeBusca, IconeFechar } from "./Icones";
 
 const ITENS = [
   { rotulo: "Tudo", href: "/produtos" },
-  { rotulo: "Feminino", href: "/produtos?genero=feminino" },
-  { rotulo: "Masculino", href: "/produtos?genero=masculino" },
   { rotulo: "Lançamentos", href: "/produtos?lista=lancamentos" },
   { rotulo: "Promoções", href: "/produtos?lista=promocoes" },
 ];

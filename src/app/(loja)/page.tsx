@@ -12,16 +12,11 @@ export default async function Home() {
   const [produtos, categorias, config] = await Promise.all([getProdutos(), getCategorias(), getVitrineConfig()]);
   const lancamentos = produtos.filter((p) => p.lancamento).slice(0, 10);
   const promocoes = produtos.filter((p) => p.destaque).slice(0, 8);
-  // Barra de categorias: cada categoria aparece no lado definido no painel (Feminino, Masculino ou Ambos),
-  // desde que tenha algum produto ativo. Sem a configuração, decide pelos produtos cadastrados.
+  // Barra de categorias: todas as categorias ativas, no lado definido no painel (Feminino, Masculino ou Ambos),
+  // mesmo as que ainda não têm produto (a página delas mostra "novidades em breve").
   const ladoDe = (g: "feminino" | "masculino") =>
     categorias
-      .filter((c) => {
-        const temProduto = produtos.some((p) => p.categoria?.slug === c.slug);
-        if (!temProduto) return false;
-        if (c.publico) return c.publico === g || c.publico === "ambos";
-        return produtos.some((p) => p.categoria?.slug === c.slug && (p.genero === g || p.genero === "unissex"));
-      })
+      .filter((c) => (c.publico ?? "ambos") === g || (c.publico ?? "ambos") === "ambos")
       .map((c) => ({ nome: c.nome, href: `/produtos?genero=${g}&categoria=${c.slug}` }));
 
   const banner = config.banner_caminho
